@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { stealthFetch } from '@/lib/stealthFetch';
 
 export const dynamic = 'force-dynamic';
 

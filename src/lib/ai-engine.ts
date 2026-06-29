@@ -1,15 +1,59 @@
 /**
  * ═══════════════════════════════════════════════════════════════
- *  OSIRIS — AI Intelligence Engine
- *  Gemini 2.0 Flash integration for real-time intelligence analysis
- *  Designed to correlate multi-domain feeds into actionable briefings
+ *  OSIRIS — Multi-Provider AI Intelligence Engine
+ *  Supports: OpenRouter, Anthropic, OpenAI, Google Gemini
  * ═══════════════════════════════════════════════════════════════
  */
 
-import { GoogleGenerativeAI, type GenerativeModel } from '@google/generative-ai';
+/* ─────────────────────────────────────────────────────────────
+   Provider Types
+   ───────────────────────────────────────────────────────────── */
+
+export type AIProvider = 'openrouter' | 'anthropic' | 'openai' | 'gemini';
+
+export interface AIConfig {
+  provider: AIProvider;
+  apiKey: string;
+  model: string;
+}
+
+export const PROVIDER_MODELS: Record<AIProvider, string[]> = {
+  openrouter: [
+    'google/gemini-2.0-flash-001',
+    'anthropic/claude-sonnet-4-20250514',
+    'openai/gpt-4o',
+    'openai/gpt-4o-mini',
+    'meta-llama/llama-4-maverick',
+  ],
+  anthropic: [
+    'claude-sonnet-4-20250514',
+    'claude-opus-4-20250514',
+    'claude-haiku-3-5-20241022',
+  ],
+  openai: [
+    'gpt-4o',
+    'gpt-4o-mini',
+    'gpt-4-turbo',
+    'o1-preview',
+    'o1-mini',
+  ],
+  gemini: [
+    'gemini-2.0-flash',
+    'gemini-2.0-flash-lite',
+    'gemini-1.5-pro',
+    'gemini-1.5-flash',
+  ],
+};
+
+export const PROVIDER_LABELS: Record<AIProvider, string> = {
+  openrouter: 'OpenRouter',
+  anthropic: 'Anthropic',
+  openai: 'OpenAI',
+  gemini: 'Google Gemini',
+};
 
 /* ─────────────────────────────────────────────────────────────
-   Data Interfaces — Zero `any` types
+   Data Interfaces
    ───────────────────────────────────────────────────────────── */
 
 export interface EarthquakeEvent {
@@ -70,7 +114,7 @@ export interface IntelligenceContext {
 }
 
 /* ─────────────────────────────────────────────────────────────
-   System Prompt — Palantir-grade analyst persona
+   System Prompt
    ───────────────────────────────────────────────────────────── */
 
 const SYSTEM_PROMPT = `You are OSIRIS Intelligence Analyst — a senior, elite intelligence analyst embedded within the OSIRIS Global Intelligence Platform. You operate at the level of a Palantir Forward Deployed Engineer crossed with a CIA PDB (Presidential Daily Brief) analyst.
@@ -101,9 +145,7 @@ const SYSTEM_PROMPT = `You are OSIRIS Intelligence Analyst — a senior, elite i
 - If data is insufficient for a confident assessment, state so explicitly
 - Distinguish between correlation and causation
 - Flag when events may be connected vs. coincidental
-- You are an analyst, not a policymaker — present options, not directives
-
-You have access to the live intelligence context of the OSIRIS platform. Analyze it with precision.`;
+- You are an analyst, not a policymaker — present options, not directives`;
 
 const BRIEFING_PROMPT = `Generate a comprehensive OSIRIS Daily Intelligence Briefing based on the current operational data. Structure it as follows:
 
@@ -135,40 +177,14 @@ Identify where multiple threat vectors intersect (e.g., earthquake near a confli
 - **Strategic Horizon**: Longer-term trend assessment
 
 ### VIII. ASSESSMENT CONFIDENCE
-State overall confidence level and key analytical gaps.
-
-Analyze the provided data thoroughly. Be specific — reference actual events, magnitudes, locations, and CVE IDs from the context.`;
+State overall confidence level and key analytical gaps.`;
 
 /* ─────────────────────────────────────────────────────────────
-   Client Factory
-   ───────────────────────────────────────────────────────────── */
-
-export function createGeminiClient(apiKey: string): GoogleGenerativeAI {
-  return new GoogleGenerativeAI(apiKey);
-}
-
-/* ─────────────────────────────────────────────────────────────
-   API Key Rotation — Round-robin through available keys
-   ───────────────────────────────────────────────────────────── */
-
-let _keyIndex = 0;
-
-export function rotateApiKey(keys: string[]): string {
-  if (keys.length === 0) {
-    throw new Error('No API keys available');
-  }
-  const key = keys[_keyIndex % keys.length];
-  _keyIndex = (_keyIndex + 1) % keys.length;
-  return key;
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Context Serializer — Compact representation for token efficiency
+   Context Serializer
    ───────────────────────────────────────────────────────────── */
 
 function serializeContext(context: IntelligenceContext): string {
   const sections: string[] = [];
-
   sections.push(`[TIMESTAMP] ${context.timestamp}`);
 
   if (context.earthquakes.length > 0) {
@@ -214,57 +230,159 @@ function serializeContext(context: IntelligenceContext): string {
 }
 
 /* ─────────────────────────────────────────────────────────────
-   Intelligence Analysis
+   Generic LLM Caller (works with OpenAI-compatible APIs)
    ───────────────────────────────────────────────────────────── */
 
-export async function analyzeIntelligence(
-  client: GoogleGenerativeAI,
-  context: IntelligenceContext,
-  userQuery: string
+async function callOpenAICompatible(
+  baseUrl: string,
+  apiKey: string,
+  model: string,
+  systemPrompt: string,
+  userPrompt: string,
+  provider: AIProvider
 ): Promise<string> {
-  const model: GenerativeModel = client.getGenerativeModel({
-    model: 'gemini-2.0-flash',
-    systemInstruction: SYSTEM_PROMPT,
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${apiKey}`,
+  };
+
+  if (provider === 'anthropic') {
+    headers['anthropic-version'] = '2023-06-01';
+    headers['anthropic-dangerous-direct-browser-access'] = 'true';
+  }
+
+  const body = (provider === 'anthropic')
+    ? {
+        model,
+        max_tokens: 4096,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userPrompt }],
+      }
+    : {
+        model,
+        max_tokens: 4096,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+      };
+
+  const res = await fetch(baseUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
   });
 
-  const contextData = serializeContext(context);
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`${provider} API error ${res.status}: ${err.slice(0, 200)}`);
+  }
 
-  const prompt = `## CURRENT OPERATIONAL DATA
-${contextData}
+  const data = await res.json();
 
-## ANALYST QUERY
-${userQuery}
-
-Provide your intelligence assessment based on the operational data above and the analyst's query.`;
-
-  const result = await model.generateContent(prompt);
-  const response = result.response;
-  return response.text();
+  if (provider === 'anthropic') {
+    return data.content?.[0]?.text || '';
+  }
+  return data.choices?.[0]?.message?.content || '';
 }
 
 /* ─────────────────────────────────────────────────────────────
-   Daily Briefing Generation
+   Public API
    ───────────────────────────────────────────────────────────── */
 
+export async function analyzeIntelligence(
+  config: AIConfig,
+  context: IntelligenceContext,
+  userQuery: string
+): Promise<string> {
+  const contextData = serializeContext(context);
+  const prompt = `## CURRENT OPERATIONAL DATA\n${contextData}\n\n## ANALYST QUERY\n${userQuery}\n\nProvide your intelligence assessment based on the operational data above and the analyst's query.`;
+
+  return callForProvider(config, SYSTEM_PROMPT, prompt);
+}
+
 export async function generateBriefing(
-  client: GoogleGenerativeAI,
+  config: AIConfig,
   context: IntelligenceContext
 ): Promise<string> {
-  const model: GenerativeModel = client.getGenerativeModel({
-    model: 'gemini-2.0-flash',
-    systemInstruction: SYSTEM_PROMPT,
-  });
-
   const contextData = serializeContext(context);
+  const prompt = `${BRIEFING_PROMPT}\n\n## CURRENT OPERATIONAL DATA\n${contextData}\n\nGenerate the briefing now.`;
 
-  const prompt = `${BRIEFING_PROMPT}
-
-## CURRENT OPERATIONAL DATA
-${contextData}
-
-Generate the briefing now.`;
-
-  const result = await model.generateContent(prompt);
-  const response = result.response;
-  return response.text();
+  return callForProvider(config, SYSTEM_PROMPT, prompt);
 }
+
+async function callForProvider(
+  config: AIConfig,
+  systemPrompt: string,
+  userPrompt: string
+): Promise<string> {
+  const { provider, apiKey, model } = config;
+
+  switch (provider) {
+    case 'anthropic':
+      return callOpenAICompatible(
+        'https://api.anthropic.com/v1/messages',
+        apiKey,
+        model,
+        systemPrompt,
+        userPrompt,
+        'anthropic'
+      );
+    case 'openai':
+      return callOpenAICompatible(
+        'https://api.openai.com/v1/chat/completions',
+        apiKey,
+        model,
+        systemPrompt,
+        userPrompt,
+        'openai'
+      );
+    case 'openrouter':
+      return callOpenAICompatible(
+        'https://openrouter.ai/api/v1/chat/completions',
+        apiKey,
+        model,
+        systemPrompt,
+        userPrompt,
+        'openrouter'
+      );
+    case 'gemini': {
+      // Use Google's native API format
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
+          generationConfig: { maxOutputTokens: 4096 },
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.text();
+        throw new Error(`Gemini API error ${res.status}: ${err.slice(0, 200)}`);
+      }
+      const data = await res.json();
+      return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    }
+    default:
+      throw new Error(`Unknown provider: ${provider}`);
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Legacy helpers (fallback for old Gemini-only calls)
+   ───────────────────────────────────────────────────────────── */
+
+export function createGeminiClient(apiKey: string): GoogleGenerativeAI {
+  // Legacy compatibility — kept so imports don't break
+  return new GoogleGenerativeAI(apiKey);
+}
+
+export function rotateApiKey(keys: string[]): string {
+  if (keys.length === 0) throw new Error('No API keys available');
+  const key = keys[Math.floor(Math.random() * keys.length)];
+  return key;
+}
+
+// Re-export for type compatibility
+import { GoogleGenerativeAI } from '@google/generative-ai';

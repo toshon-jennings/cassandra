@@ -195,17 +195,25 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
   const [showSettings, setShowSettings] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [keySaved, setKeySaved] = useState(false);
+  // Initialized to defaults; the useEffect below hydrates saved values on the client.
+  // (Reading localStorage in a useState initializer crashes during SSR.)
+  const [aiProvider, setAiProvider] = useState('openrouter');
+  const [aiModel, setAiModel] = useState('');
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  // Load saved key on mount
+  // Load saved config on mount
   useEffect(() => {
-    const saved = localStorage.getItem('osiris-gemini-key');
-    if (saved) {
-      setApiKeyInput(saved);
+    const savedKey = localStorage.getItem('osiris-ai-key');
+    const savedProvider = localStorage.getItem('osiris-ai-provider');
+    const savedModel = localStorage.getItem('osiris-ai-model');
+    if (savedKey) {
+      setApiKeyInput(savedKey);
       setKeySaved(true);
     }
+    if (savedProvider) setAiProvider(savedProvider);
+    if (savedModel) setAiModel(savedModel);
   }, []);
 
   // Auto-scroll to bottom
@@ -221,12 +229,18 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
   }, [isOpen, showSettings]);
 
   const getHeaders = useCallback((): Record<string, string> => {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    const savedKey = localStorage.getItem('osiris-gemini-key');
-    if (savedKey) {
-      headers['x-gemini-key'] = savedKey;
-    }
-    return headers;
+    return { 'Content-Type': 'application/json' };
+  }, []);
+
+  const getAIConfig = useCallback((): { provider: string; model: string; apiKey: string } => {
+    const savedKey = localStorage.getItem('osiris-ai-key');
+    const savedProvider = localStorage.getItem('osiris-ai-provider') || 'openrouter';
+    const savedModel = localStorage.getItem('osiris-ai-model') || '';
+    return {
+      provider: savedProvider,
+      model: savedModel,
+      apiKey: savedKey || '',
+    };
   }, []);
 
   const handleSend = useCallback(async () => {
@@ -245,10 +259,11 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
 
     try {
       const context = buildContext(data);
+      const aiConfig = getAIConfig();
       const res = await fetch('/api/ai/analyze', {
         method: 'POST',
         headers: getHeaders(),
-        body: JSON.stringify({ query, context }),
+        body: JSON.stringify({ query, context, ...aiConfig }),
       });
 
       const json = await res.json();
@@ -296,10 +311,11 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
 
     try {
       const context = buildContext(data);
+      const aiConfig = getAIConfig();
       const res = await fetch('/api/ai/briefing', {
         method: 'POST',
         headers: getHeaders(),
-        body: JSON.stringify({ context }),
+        body: JSON.stringify({ context, ...aiConfig }),
       });
 
       const json = await res.json();
@@ -346,15 +362,21 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
   const saveApiKey = useCallback(() => {
     const key = apiKeyInput.trim();
     if (key) {
-      localStorage.setItem('osiris-gemini-key', key);
+      localStorage.setItem('osiris-ai-key', key);
+      localStorage.setItem('osiris-ai-provider', aiProvider);
+      if (aiModel.trim()) localStorage.setItem('osiris-ai-model', aiModel.trim());
+      else localStorage.removeItem('osiris-ai-model');
       setKeySaved(true);
       setTimeout(() => setShowSettings(false), 600);
     }
-  }, [apiKeyInput]);
+  }, [apiKeyInput, aiProvider, aiModel]);
 
   const clearApiKey = useCallback(() => {
-    localStorage.removeItem('osiris-gemini-key');
+    localStorage.removeItem('osiris-ai-key');
+    localStorage.removeItem('osiris-ai-provider');
+    localStorage.removeItem('osiris-ai-model');
     setApiKeyInput('');
+    setAiModel('');
     setKeySaved(false);
   }, []);
 
@@ -497,65 +519,86 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
                     className="overflow-hidden shrink-0"
                   >
                     <div
-                      className="px-4 py-3 space-y-2.5"
+                      className="px-4 py-3 space-y-3"
                       style={{
-                        background: 'rgba(212, 175, 55, 0.03)',
-                        borderBottom: '1px solid rgba(212, 175, 55, 0.1)',
+                        background: 'rgba(255, 255, 255, 0.02)',
+                        borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
                       }}
                     >
                       <div className="flex items-center gap-2">
-                        <Key className="w-3 h-3 text-[var(--gold-dim)]" />
+                        <Key className="w-3 h-3 text-[var(--text-muted)]" />
                         <span className="hud-label" style={{ fontSize: '8px' }}>
-                          GEMINI API KEY (OPTIONAL)
+                          AI PROVIDER
                         </span>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(['openrouter', 'anthropic', 'openai', 'gemini'] as const).map((p) => (
+                          <button
+                            key={p}
+                            onClick={() => { setAiProvider(p); setKeySaved(false); }}
+                            className="px-2 py-1.5 rounded text-[9px] font-mono tracking-wide transition-all"
+                            style={{
+                              background: aiProvider === p ? 'rgba(217, 119, 87, 0.15)' : 'rgba(255, 255, 255, 0.03)',
+                              border: `1px solid ${aiProvider === p ? 'rgba(217, 119, 87, 0.4)' : 'rgba(255, 255, 255, 0.08)'}`,
+                              color: aiProvider === p ? 'var(--gold-primary)' : 'var(--text-muted)',
+                            }}
+                          >
+                            {p === 'openrouter' ? 'OpenRouter' : p === 'anthropic' ? 'Anthropic' : p === 'openai' ? 'OpenAI' : 'Gemini'}
+                          </button>
+                        ))}
+                      </div>
+                      <div>
+                        <label className="block text-[8px] text-[var(--text-muted)] mb-1 uppercase tracking-wider">API Key</label>
                         <input
                           type="password"
                           value={apiKeyInput}
-                          onChange={(e) => {
-                            setApiKeyInput(e.target.value);
-                            setKeySaved(false);
-                          }}
-                          placeholder="AIza..."
-                          className="flex-1 bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-lg px-3 py-2 text-[11px] font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--gold-dim)] transition-colors"
+                          onChange={(e) => { setApiKeyInput(e.target.value); setKeySaved(false); }}
+                          placeholder={aiProvider === 'openrouter' ? 'sk-or-...' : aiProvider === 'anthropic' ? 'sk-ant-...' : aiProvider === 'openai' ? 'sk-...' : 'AIza...'}
+                          className="w-full bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-lg px-3 py-2 text-[11px] font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--gold-dim)] transition-colors"
                         />
-                        {apiKeyInput.trim() && (
-                          <>
-                            <button
-                              onClick={saveApiKey}
-                              className="px-3 rounded-lg text-[9px] font-mono tracking-wider transition-all"
-                              style={{
-                                background: keySaved ? 'rgba(0, 230, 118, 0.15)' : 'rgba(212, 175, 55, 0.1)',
-                                border: `1px solid ${keySaved ? 'rgba(0, 230, 118, 0.3)' : 'rgba(212, 175, 55, 0.2)'}`,
-                                color: keySaved ? 'var(--alert-green)' : 'var(--gold-primary)',
-                              }}
-                            >
-                              {keySaved ? <Check className="w-3 h-3" /> : 'SAVE'}
-                            </button>
-                            <button
-                              onClick={clearApiKey}
-                              className="px-2 rounded-lg text-[9px] font-mono tracking-wider transition-all hover:bg-red-500/10"
-                              style={{
-                                border: '1px solid rgba(255, 61, 61, 0.2)',
-                                color: 'var(--alert-red)',
-                              }}
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </>
+                      </div>
+                      <div>
+                        <label className="block text-[8px] text-[var(--text-muted)] mb-1 uppercase tracking-wider">Model (optional)</label>
+                        <input
+                          type="text"
+                          value={aiModel}
+                          onChange={(e) => { setAiModel(e.target.value); setKeySaved(false); }}
+                          placeholder={aiProvider === 'openrouter' ? 'google/gemini-2.0-flash-001' : aiProvider === 'anthropic' ? 'claude-sonnet-4-20250514' : aiProvider === 'openai' ? 'gpt-4o' : 'gemini-2.0-flash'}
+                          className="w-full bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-lg px-3 py-2 text-[11px] font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--gold-dim)] transition-colors"
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={saveApiKey}
+                          disabled={!apiKeyInput.trim()}
+                          className="flex-1 px-3 py-1.5 rounded-lg text-[9px] font-mono tracking-wider transition-all disabled:opacity-30"
+                          style={{
+                            background: keySaved ? 'rgba(0, 230, 118, 0.15)' : 'rgba(217, 119, 87, 0.1)',
+                            border: `1px solid ${keySaved ? 'rgba(0, 230, 118, 0.3)' : 'rgba(217, 119, 87, 0.2)'}`,
+                            color: keySaved ? 'var(--alert-green)' : 'var(--gold-primary)',
+                          }}
+                        >
+                          {keySaved ? '✓ SAVED' : 'SAVE CONFIG'}
+                        </button>
+                        {keySaved && (
+                          <button
+                            onClick={clearApiKey}
+                            className="px-2 rounded-lg text-[9px] font-mono tracking-wider transition-all hover:bg-red-500/10"
+                            style={{
+                              border: '1px solid rgba(255, 61, 61, 0.2)',
+                              color: 'var(--alert-red)',
+                            }}
+                          >
+                            CLEAR
+                          </button>
                         )}
                       </div>
                       <p className="text-[8px] font-mono text-[var(--text-muted)] leading-relaxed">
-                        Your key is stored locally and sent only to the OSIRIS server. Get a free key at{' '}
-                        <a
-                          href="https://aistudio.google.com/apikey"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[var(--cyan-primary)] hover:underline"
-                        >
-                          aistudio.google.com
-                        </a>
+                        Stored locally. Get keys at{' '}
+                        <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" className="text-[var(--cyan-primary)] hover:underline">openrouter.ai</a>
+                        {aiProvider === 'anthropic' && <> · <a href="https://console.anthropic.com" target="_blank" rel="noopener noreferrer" className="text-[var(--cyan-primary)] hover:underline">console.anthropic.com</a></>}
+                        {aiProvider === 'openai' && <> · <a href="https://platform.openai.com" target="_blank" rel="noopener noreferrer" className="text-[var(--cyan-primary)] hover:underline">platform.openai.com</a></>}
+                        {aiProvider === 'gemini' && <> · <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="text-[var(--cyan-primary)] hover:underline">aistudio.google.com</a></>}
                       </p>
                     </div>
                   </motion.div>

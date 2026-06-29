@@ -1,4 +1,3 @@
-import { stealthFetch } from '@/lib/stealthFetch';
 
 /**
  * OSIRIS — Finland CCTV Cameras (Digitraffic / Fintraffic)
@@ -8,7 +7,7 @@ import { stealthFetch } from '@/lib/stealthFetch';
 
 export async function fetchFinlandCameras(): Promise<any[]> {
   try {
-    const res = await stealthFetch('https://tie.digitraffic.fi/api/weathercam/v1/stations', {
+    const res = await fetch('https://tie.digitraffic.fi/api/weathercam/v1/stations', {
       signal: AbortSignal.timeout(12000),
       headers: { 'Digitraffic-User': 'OSIRIS/1.0' },
     });

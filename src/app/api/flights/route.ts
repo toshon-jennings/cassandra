@@ -1,6 +1,5 @@
 
 import { NextResponse } from 'next/server';
-import { stealthFetch } from '@/lib/stealthFetch';
 
 /**
  * OSIRIS — Flight Data API
@@ -57,7 +56,7 @@ const AIRLINE_CODE_RE = /^([A-Z]{3})\d/;
 async function fetchRegion(region: typeof REGIONS[0]): Promise<any[]> {
   try {
     const url = `https://api.adsb.lol/v2/point/${region.lat}/${region.lon}/${region.dist}`;
-    const res = await stealthFetch(url, {
+    const res = await fetch(url, {
       signal: AbortSignal.timeout(12000),
     });
     if (res.ok) {
@@ -169,9 +168,9 @@ export async function GET() {
   fetchPromise = (async () => {
     // Fetch OpenSky for global traffic and airplanes.live for military & private jets
     const [osRes, milRes, laddRes] = await Promise.allSettled([
-      stealthFetch('https://opensky-network.org/api/states/all', { signal: AbortSignal.timeout(15000) }),
-      stealthFetch('https://api.airplanes.live/v2/mil', { signal: AbortSignal.timeout(12000) }),
-      stealthFetch('https://api.airplanes.live/v2/ladd', { signal: AbortSignal.timeout(12000) })
+      fetch('https://opensky-network.org/api/states/all', { signal: AbortSignal.timeout(15000) }),
+      fetch('https://api.airplanes.live/v2/mil', { signal: AbortSignal.timeout(12000) }),
+      fetch('https://api.airplanes.live/v2/ladd', { signal: AbortSignal.timeout(12000) })
     ]);
 
     const allRaw: any[] = [];

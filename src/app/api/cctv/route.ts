@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { stealthFetch } from '@/lib/stealthFetch';
-import { fetchAsfinagCameras } from './asfinag';
+
 import { fetchBulgariaCameras } from './bulgaria';
 import { fetchGreeceCameras } from './greece';
 import { fetchSerbiaCameras } from './serbia';
@@ -33,7 +32,7 @@ import { fetchUtahCameras } from './utah';
 // ── UK: Transport for London JamCams (~900) ──
 async function fetchTfLCameras(): Promise<any[]> {
   try {
-    const res = await stealthFetch('https://api.tfl.gov.uk/Place/Type/JamCam', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('https://api.tfl.gov.uk/Place/Type/JamCam', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) return [];
     const data = await res.json();
     return (data || []).map((cam: any) => {
@@ -52,7 +51,7 @@ async function fetchTfLCameras(): Promise<any[]> {
 // ── US-WEST: WSDOT Washington State (~500) ──
 async function fetchWSDOTCameras(): Promise<any[]> {
   try {
-    const res = await stealthFetch('https://data.wsdot.wa.gov/log/public/cameras.json', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('https://data.wsdot.wa.gov/log/public/cameras.json', { signal: AbortSignal.timeout(12000) });
     if (!res.ok) return [];
     const data = await res.json();
     return (data || []).map((cam: any) => ({
@@ -89,7 +88,7 @@ async function fetchCanadaCameras(): Promise<any[]> {
 
   // Ottawa Municipal Cameras (Comprehensive)
   try {
-    const res = await stealthFetch('https://traffic.ottawa.ca/beta/camera_list', { signal: AbortSignal.timeout(12000) });
+    const res = await fetch('https://traffic.ottawa.ca/beta/camera_list', { signal: AbortSignal.timeout(12000) });
     if (res.ok) {
       const data = await res.json();
       for (const cam of (data || [])) {
@@ -105,7 +104,7 @@ async function fetchCanadaCameras(): Promise<any[]> {
 
   // Quebec 511 (Comprehensive - covers Montreal, Quebec City, highways)
   try {
-    const res = await stealthFetch('https://ws.mapserver.transports.gouv.qc.ca/swtq?service=wfs&version=2.0.0&request=getfeature&typename=ms:infos_cameras&outfile=Camera&srsname=EPSG:4326&outputformat=geojson', { signal: AbortSignal.timeout(10000) });
+    const res = await fetch('https://ws.mapserver.transports.gouv.qc.ca/swtq?service=wfs&version=2.0.0&request=getfeature&typename=ms:infos_cameras&outfile=Camera&srsname=EPSG:4326&outputformat=geojson', { signal: AbortSignal.timeout(10000) });
     if (res.ok) {
       const data = await res.json();
       for (const feature of (data.features || [])) {
@@ -126,7 +125,7 @@ async function fetchCanadaCameras(): Promise<any[]> {
 
   // Ontario 511 (MTO Highway Cameras)
   try {
-    const res = await stealthFetch('https://511on.ca/api/v2/get/cameras', { signal: AbortSignal.timeout(10000) });
+    const res = await fetch('https://511on.ca/api/v2/get/cameras', { signal: AbortSignal.timeout(10000) });
     if (res.ok) {
       const data = await res.json();
       for (const cam of (data || [])) {
@@ -142,7 +141,7 @@ async function fetchCanadaCameras(): Promise<any[]> {
 
   // Ville de Montréal municipal cameras
   try {
-    const res = await stealthFetch('https://ville.montreal.qc.ca/circulation/sites/ville.montreal.qc.ca.circulation/files/cameras.json', { signal: AbortSignal.timeout(8000) });
+    const res = await fetch('https://ville.montreal.qc.ca/circulation/sites/ville.montreal.qc.ca.circulation/files/cameras.json', { signal: AbortSignal.timeout(8000) });
     if (res.ok) {
       const data = await res.json();
       for (const cam of (data || [])) {
@@ -165,7 +164,7 @@ async function fetchCanadaCameras(): Promise<any[]> {
 
   // Alberta 511
   try {
-    const res = await stealthFetch('https://511.alberta.ca/api/v2/get/cameras', { signal: AbortSignal.timeout(10000) });
+    const res = await fetch('https://511.alberta.ca/api/v2/get/cameras', { signal: AbortSignal.timeout(10000) });
     if (res.ok) {
       const data = await res.json();
       for (const cam of (data || [])) {
@@ -182,7 +181,7 @@ async function fetchCanadaCameras(): Promise<any[]> {
 
   // Toronto Open Data Municipal Traffic Cameras
   try {
-    const res = await stealthFetch('https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/a3309088-5fd4-4d34-8297-77c8301840ac/resource/4a568300-c7f8-496d-b150-dff6f5dc6d4f/download/traffic-camera-list-4326.geojson', { signal: AbortSignal.timeout(10000) });
+    const res = await fetch('https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/a3309088-5fd4-4d34-8297-77c8301840ac/resource/4a568300-c7f8-496d-b150-dff6f5dc6d4f/download/traffic-camera-list-4326.geojson', { signal: AbortSignal.timeout(10000) });
     if (res.ok) {
       const data = await res.json();
       for (const feature of (data.features || [])) {
@@ -201,7 +200,7 @@ async function fetchCanadaCameras(): Promise<any[]> {
 
   // British Columbia HighwayCams (Live JSON API)
   try {
-    const res = await stealthFetch('https://drivebc.ca/api/webcams', { signal: AbortSignal.timeout(10000) });
+    const res = await fetch('https://drivebc.ca/api/webcams', { signal: AbortSignal.timeout(10000) });
     if (res.ok) {
       const data = await res.json();
       for (const cam of (data || [])) {
@@ -224,7 +223,7 @@ async function fetchUSCentralCameras(): Promise<any[]> {
   const cams: any[] = [];
   // Illinois DOT
   try {
-    const res = await stealthFetch('https://www.travelmidwest.com/lmiga/cameraReport.json', { signal: AbortSignal.timeout(8000) });
+    const res = await fetch('https://www.travelmidwest.com/lmiga/cameraReport.json', { signal: AbortSignal.timeout(8000) });
     if (res.ok) {
       const data = await res.json();
       for (const cam of (data?.cameraReports || data || []).slice(0, 800)) {
@@ -280,7 +279,7 @@ async function fetchUSEastCameras(): Promise<any[]> {
   );
   // Florida 511
   try {
-    const res = await stealthFetch('https://fl511.com/api/v2/cameras', { signal: AbortSignal.timeout(8000) });
+    const res = await fetch('https://fl511.com/api/v2/cameras', { signal: AbortSignal.timeout(8000) });
     if (res.ok) {
       const data = await res.json();
       for (const cam of (data || []).slice(0, 800)) {
@@ -304,7 +303,7 @@ async function fetchEuropeCameras(): Promise<any[]> {
 
   // Netherlands Rijkswaterstaat
   try {
-    const res = await stealthFetch('https://opendata.ndw.nu/cameras.json', { signal: AbortSignal.timeout(8000) });
+    const res = await fetch('https://opendata.ndw.nu/cameras.json', { signal: AbortSignal.timeout(8000) });
     if (res.ok) {
       const data = await res.json();
       for (const cam of (data || []).slice(0, 1000)) {
@@ -329,7 +328,7 @@ async function fetchAsiaCameras(): Promise<any[]> {
 
   // Singapore Live Traffic Images
   try {
-    const res = await stealthFetch('https://api.data.gov.sg/v1/transport/traffic-images', { signal: AbortSignal.timeout(10000) });
+    const res = await fetch('https://api.data.gov.sg/v1/transport/traffic-images', { signal: AbortSignal.timeout(10000) });
     if (res.ok) {
       const data = await res.json();
       const items = data.items?.[0]?.cameras || [];

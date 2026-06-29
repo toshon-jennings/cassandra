@@ -2,13 +2,13 @@ import type { Metadata, Viewport } from "next";
 import ErrorBoundary from '@/components/ErrorBoundary';
 import "./globals.css";
 
-const SITE_URL = "https://osirisai.live";
+const SITE_URL = "http://localhost:4000";
 const SITE_NAME = "OSIRIS";
-const SITE_TITLE = "OSIRIS — Open Source Intelligence Platform | Live Flight Tracking, CCTV, OSINT Tools & More";
-const SITE_DESCRIPTION = "The open-source Palantir alternative. Track 10,000+ aircraft, 2,000 satellites, and worldwide CCTV cameras in real-time on a 3D globe. Run Nmap scans, DNS lookups, WHOIS queries, SSL cert analysis & threat intelligence — all from your browser. 20+ live data feeds including earthquakes, wildfires, nuclear facilities, cyber threats, and global conflicts. Free & open source.";
+const SITE_TITLE = "OSIRIS — Open Source Intelligence Platform";
+const SITE_DESCRIPTION = "Real-time OSINT dashboard. Flight tracking, satellite passes, maritime AIS, cyber threats, and AI-powered intelligence analysis.";
 
 export const viewport: Viewport = {
-  themeColor: "#D4AF37",
+  themeColor: "#D97757",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -122,7 +122,7 @@ export const metadata: Metadata = {
     "apple-mobile-web-app-status-bar-style": "black-translucent",
     "apple-mobile-web-app-title": "OSIRIS",
     "mobile-web-app-capable": "yes",
-    "msapplication-TileColor": "#06060C",
+    "msapplication-TileColor": "#141414",
     "msapplication-config": "none",
   },
 };

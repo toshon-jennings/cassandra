@@ -212,7 +212,7 @@ function LayerPanel({ data, activeLayers, setActiveLayers, isMobile, theme = 'co
                 boxShadow: theme === 'ghost' ? '0 0 12px rgba(179, 136, 255, 0.3)' : 'none',
               }}
             >
-              <Ghost className="w-4 h-4" style={{ color: theme === 'ghost' ? '#B388FF' : 'rgba(255,255,255,0.25)' }} />
+              <Ghost className="w-4 h-4" style={{ color: theme === 'ghost' ? '#D97757' : 'rgba(255,255,255,0.25)' }} />
             </button>
           </div>
         )}
@@ -344,7 +344,7 @@ function LayerPanel({ data, activeLayers, setActiveLayers, isMobile, theme = 'co
             style={{
               width: 15,
               height: 15,
-              color: theme === 'ghost' ? '#B388FF' : 'rgba(255,255,255,0.15)',
+              color: theme === 'ghost' ? '#D97757' : 'rgba(255,255,255,0.15)',
               filter: theme === 'ghost' ? 'drop-shadow(0 0 6px rgba(179, 136, 255, 0.5))' : 'none',
             }}
           />
