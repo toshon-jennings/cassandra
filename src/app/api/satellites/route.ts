@@ -1,6 +1,5 @@
 
 import { NextResponse } from 'next/server';
-import { stealthFetch } from '@/lib/stealthFetch';
 
 /**
  * OSIRIS — Satellite Tracking API
@@ -12,7 +11,7 @@ import { stealthFetch } from '@/lib/stealthFetch';
 const MISSION_CLASSIFY: Record<string, { mission: string; color: string }> = {
   'USA': { mission: 'Military Recon', color: '#FF3D3D' },
   'NROL': { mission: 'NRO Classified', color: '#FF3D3D' },
-  'LACROSSE': { mission: 'SAR Imaging', color: '#00E5FF' },
+  'LACROSSE': { mission: 'SAR Imaging', color: '#7B9CB8' },
   'MENTOR': { mission: 'SIGINT', color: '#FFFFFF' },
   'ORION': { mission: 'SIGINT', color: '#FFFFFF' },
   'TRUMPET': { mission: 'SIGINT', color: '#FFFFFF' },
@@ -48,7 +47,7 @@ function classifySatellite(name: string): { mission: string; color: string } {
   for (const [keyword, info] of Object.entries(MISSION_CLASSIFY)) {
     if (upper.includes(keyword)) return info;
   }
-  return { mission: 'Unknown', color: '#00E5FF' };
+  return { mission: 'Unknown', color: '#7B9CB8' };
 }
 
 function gmst(jd: number): number {
@@ -296,7 +295,7 @@ export async function GET() {
       // Fallback: SatNOGS if nothing yielded enough
       if (allSats.length < 500) {
         try {
-          const res = await stealthFetch(SATNOGS_API, {
+          const res = await fetch(SATNOGS_API, {
             signal: AbortSignal.timeout(15000),
             headers: { 'Accept': 'application/json' },
           });

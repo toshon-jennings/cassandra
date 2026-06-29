@@ -15,7 +15,6 @@ const SECTIONS = [
   { key: 'stocks', label: 'DEFENSE', icon: Shield },
   { key: 'oil', label: 'ENERGY', icon: Droplets },
   { key: 'commodities', label: 'COMMODITIES', icon: Gem },
-  { key: 'crypto', label: 'CRYPTO', icon: Bitcoin },
 ];
 
 function Ticker({ name, data: d }: { name: string; data: any }) {

@@ -1,16 +1,16 @@
 /**
  * ═══════════════════════════════════════════════════════════════
- *  OSIRIS — AI Intelligence Briefing Endpoint
+ *  OSIRIS — AI Intelligence Briefing Endpoint (Multi-Provider)
  *  POST /api/ai/briefing
- *  Generates structured threat briefings via Gemini
+ *  Supports: OpenRouter, Anthropic, OpenAI, Gemini
  * ═══════════════════════════════════════════════════════════════
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  createGeminiClient,
-  rotateApiKey,
   generateBriefing,
+  type AIConfig,
+  type AIProvider,
   type IntelligenceContext,
 } from '@/lib/ai-engine';
 
@@ -49,25 +49,56 @@ function checkRateLimit(ip: string): { allowed: boolean; remaining: number; rese
 setInterval(() => {
   const now = Date.now();
   for (const [ip, entry] of rateLimitMap.entries()) {
-    if (now > entry.resetAt) {
-      rateLimitMap.delete(ip);
-    }
+    if (now > entry.resetAt) rateLimitMap.delete(ip);
   }
 }, 120_000);
 
 /* ─────────────────────────────────────────────────────────────
-   Environment Key Collection
+   Environment-based config detection
    ───────────────────────────────────────────────────────────── */
 
-function getEnvApiKeys(): string[] {
-  const keys: string[] = [];
+function getDefaultConfig(): AIConfig | null {
+  const openRouterKey = process.env.OPENROUTER_API_KEY;
+  if (openRouterKey) {
+    return {
+      provider: 'openrouter',
+      apiKey: openRouterKey,
+      model: process.env.OPENROUTER_MODEL || 'google/gemini-2.0-flash-001',
+    };
+  }
+
+  const anthropicKey = process.env.ANTHROPIC_API_KEY;
+  if (anthropicKey) {
+    return {
+      provider: 'anthropic',
+      apiKey: anthropicKey,
+      model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-20250514',
+    };
+  }
+
+  const openaiKey = process.env.OPENAI_API_KEY;
+  if (openaiKey) {
+    return {
+      provider: 'openai',
+      apiKey: openaiKey,
+      model: process.env.OPENAI_MODEL || 'gpt-4o',
+    };
+  }
+
+  const geminiKeys: string[] = [];
   for (let i = 1; i <= 8; i++) {
     const key = process.env[`GEMINI_API_KEY_${i}`];
-    if (key && key.trim().length > 0) {
-      keys.push(key.trim());
-    }
+    if (key?.trim()) geminiKeys.push(key.trim());
   }
-  return keys;
+  if (geminiKeys.length > 0) {
+    return {
+      provider: 'gemini',
+      apiKey: geminiKeys[Math.floor(Math.random() * geminiKeys.length)],
+      model: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+    };
+  }
+
+  return null;
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -76,10 +107,14 @@ function getEnvApiKeys(): string[] {
 
 interface BriefingRequestBody {
   context: IntelligenceContext;
+  provider?: string;
+  model?: string;
+  apiKey?: string;
 }
 
 interface BriefingResponse {
   briefing: string;
+  provider: string;
   generatedAt: string;
 }
 
@@ -119,26 +154,6 @@ export async function POST(
     );
   }
 
-  const userKey = request.headers.get('x-gemini-key')?.trim();
-  let apiKey: string;
-
-  if (userKey && userKey.length > 0) {
-    apiKey = userKey;
-  } else {
-    const envKeys = getEnvApiKeys();
-    if (envKeys.length === 0) {
-      return NextResponse.json(
-        {
-          error:
-            'No Gemini API key configured. Set GEMINI_API_KEY_1 in environment or provide a key via the settings panel.',
-          code: 'NO_API_KEY',
-        },
-        { status: 503 }
-      );
-    }
-    apiKey = rotateApiKey(envKeys);
-  }
-
   let body: BriefingRequestBody;
   try {
     body = (await request.json()) as BriefingRequestBody;
@@ -156,13 +171,37 @@ export async function POST(
     );
   }
 
+  // Build config: request body > environment
+  let config: AIConfig;
+
+  if (body.apiKey && body.provider) {
+    config = {
+      provider: body.provider as AIProvider,
+      apiKey: body.apiKey,
+      model: body.model || getDefaultModel(body.provider as AIProvider),
+    };
+  } else {
+    const envConfig = getDefaultConfig();
+    if (!envConfig) {
+      return NextResponse.json(
+        {
+          error: 'No AI provider configured. Set OPENROUTER_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, or GEMINI_API_KEY_1 in environment, or provide credentials in the settings panel.',
+          code: 'NO_API_KEY',
+        },
+        { status: 503 }
+      );
+    }
+    config = envConfig;
+    if (body.model) config.model = body.model;
+  }
+
   try {
-    const client = createGeminiClient(apiKey);
-    const briefing = await generateBriefing(client, body.context);
+    const briefing = await generateBriefing(config, body.context);
 
     return NextResponse.json(
       {
         briefing,
+        provider: config.provider,
         generatedAt: new Date().toISOString(),
       },
       {
@@ -172,29 +211,29 @@ export async function POST(
       }
     );
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown Gemini API error';
+    const message = err instanceof Error ? err.message : 'Unknown AI API error';
 
-    if (message.includes('API_KEY_INVALID') || message.includes('API key not valid')) {
+    if (message.includes('API_KEY_INVALID') || message.includes('API key not valid') || message.includes('401')) {
       return NextResponse.json(
-        { error: 'Invalid Gemini API key. Please check your configuration.', code: 'INVALID_KEY' },
+        { error: 'Invalid API key. Please check your configuration.', code: 'INVALID_KEY' },
         { status: 401 }
       );
     }
 
-    if (message.includes('RESOURCE_EXHAUSTED') || message.includes('quota')) {
+    if (message.includes('RESOURCE_EXHAUSTED') || message.includes('quota') || message.includes('429')) {
       return NextResponse.json(
         {
-          error: 'Gemini API quota exhausted. Try again later or provide your own API key.',
+          error: 'API quota exhausted. Try again later or switch provider.',
           code: 'QUOTA_EXHAUSTED',
         },
         { status: 429 }
       );
     }
 
-    if (message.includes('SAFETY')) {
+    if (message.includes('SAFETY') || message.includes('content_policy')) {
       return NextResponse.json(
         {
-          error: 'Response blocked by Gemini safety filters. Try again.',
+          error: 'Response blocked by safety filters. Try again.',
           code: 'SAFETY_BLOCKED',
         },
         { status: 422 }
@@ -206,5 +245,14 @@ export async function POST(
       { error: 'Briefing generation failed. Please try again.', code: 'BRIEFING_FAILED' },
       { status: 500 }
     );
+  }
+}
+
+function getDefaultModel(provider: AIProvider): string {
+  switch (provider) {
+    case 'openrouter': return 'google/gemini-2.0-flash-001';
+    case 'anthropic': return 'claude-sonnet-4-20250514';
+    case 'openai': return 'gpt-4o';
+    case 'gemini': return 'gemini-2.0-flash';
   }
 }

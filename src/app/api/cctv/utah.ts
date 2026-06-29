@@ -1,4 +1,3 @@
-import { stealthFetch } from '@/lib/stealthFetch';
 import type { CctvCamera } from './types';
 
 /**
@@ -91,7 +90,7 @@ export function mapRecord(rec: UtahCameraRecord): CctvCamera | null {
 
 async function fetchPage(start: number): Promise<UtahCameraRecord[]> {
   const url = `${BASE}/List/GetData/Cameras?query=${buildQuery(start, PAGE_SIZE)}&lang=en-US`;
-  const res = await stealthFetch(url, {
+  const res = await fetch(url, {
     signal: AbortSignal.timeout(12000),
     headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
   });
@@ -104,7 +103,7 @@ export async function fetchUtahCameras(): Promise<CctvCamera[]> {
   try {
     // First page tells us the total record count.
     const firstUrl = `${BASE}/List/GetData/Cameras?query=${buildQuery(0, PAGE_SIZE)}&lang=en-US`;
-    const firstRes = await stealthFetch(firstUrl, {
+    const firstRes = await fetch(firstUrl, {
       signal: AbortSignal.timeout(12000),
       headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
     });
