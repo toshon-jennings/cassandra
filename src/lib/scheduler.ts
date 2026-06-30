@@ -214,16 +214,62 @@ function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): nu
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+/* ── webhook delivery (ntfy push or generic JSON) ───────────── */
+
+const ALERT_FORMAT = (process.env.OSIRIS_ALERT_FORMAT || 'json').toLowerCase();
+const NTFY_MAX_BODY = 3900; // ntfy.sh body limit is ~4KB
+
+const NTFY_PRIORITY: Record<string, string> = {
+  CRITICAL: 'urgent', HIGH: 'high', ELEVATED: 'default', MODERATE: 'low', LOW: 'low',
+};
+
+/** HTTP header values must be single-line; strip CR/LF and cap length. */
+function headerSafe(v: unknown, max = 250): string {
+  return String(v ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, max);
+}
+
+/**
+ * POST to a webhook. With OSIRIS_ALERT_FORMAT=ntfy the body is the human
+ * message and metadata rides in ntfy headers (Title/Priority/Tags/Click/
+ * Markdown); otherwise a generic JSON payload is sent (Discord, custom, …).
+ */
+async function postWebhook(
+  url: string,
+  opts: { title: string; message: string; priority?: string; tags?: string; click?: string; markdown?: boolean; json: unknown },
+): Promise<void> {
+  if (ALERT_FORMAT === 'ntfy') {
+    const headers: Record<string, string> = { Title: headerSafe(opts.title) };
+    if (opts.priority) headers['Priority'] = opts.priority;
+    if (opts.tags) headers['Tags'] = headerSafe(opts.tags);
+    if (opts.click) headers['Click'] = headerSafe(opts.click, 500);
+    if (opts.markdown) headers['Markdown'] = 'yes';
+    const body = opts.message.length > NTFY_MAX_BODY
+      ? opts.message.slice(0, NTFY_MAX_BODY) + '\n…[truncated]'
+      : opts.message;
+    await fetch(url, { method: 'POST', headers, body });
+  } else {
+    await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(opts.json),
+    });
+  }
+}
+
 async function deliver(url: string | undefined, wl: any, ev: StoredEvent): Promise<void> {
   if (!url) {
     log(`MATCH (no webhook configured): "${wl.name}" ← ${ev.layer}/${ev.severity} ${ev.title ?? ''}`);
     return;
   }
+  const link = (ev.payload as any)?.link || (ev.payload as any)?.url;
   try {
-    await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ watchlist: wl.name, event: ev }),
+    await postWebhook(url, {
+      title: `OSIRIS · ${wl.name}`,
+      message: `${ev.severity ?? ''} ${ev.layer}: ${ev.title ?? '(no title)'}`.trim(),
+      priority: NTFY_PRIORITY[(ev.severity ?? 'LOW').toUpperCase()] ?? 'default',
+      tags: 'rotating_light',
+      click: link,
+      json: { watchlist: wl.name, event: ev },
     });
   } catch (e) {
     err('webhook delivery failed:', e);
@@ -315,13 +361,16 @@ async function deliverBriefing(date: string, provider: string, markdown: string)
       err('briefing file write failed:', e);
     }
   }
-  // 2) Optional webhook push.
+  // 2) Optional webhook push (ntfy renders the markdown in-app).
   if (BRIEFING_WEBHOOK) {
     try {
-      await fetch(BRIEFING_WEBHOOK, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ type: 'briefing', date, provider, markdown }),
+      await postWebhook(BRIEFING_WEBHOOK, {
+        title: `OSIRIS Briefing · ${date}`,
+        message: markdown,
+        priority: 'low',
+        tags: 'newspaper',
+        markdown: true,
+        json: { type: 'briefing', date, provider, markdown },
       });
     } catch (e) {
       err('briefing webhook delivery failed:', e);
