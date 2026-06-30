@@ -18,10 +18,19 @@ services:
       - path: .env
         required: false
     environment:
-      - NODE_OPTIONS=--dns-result-order=ipv4first
+      # --experimental-sqlite enables Node's built-in SQLite (Node 22).
+      - NODE_OPTIONS=--dns-result-order=ipv4first --experimental-sqlite
       - NODE_ENV=production
       - PORT=3000
       - HOSTNAME=0.0.0.0
+      # Persistence + scheduler. SQLite file lives on the osiris-data volume.
+      # OSIRIS_WORKER=1 makes this container own the background loops (event
+      # ingest, alert rules, daily briefing); set 0 on any replica.
+      - OSIRIS_DB_PATH=/data/osiris.db
+      - OSIRIS_WORKER=1
+      # - ALERT_WEBHOOK_URL=        # where new-event alerts get POSTed
+    volumes:
+      - osiris-data:/data
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
@@ -56,6 +65,10 @@ services:
 
 volumes:
   nginx-cache:
+  # Durable state: event log (temporal replay + alert dedup) and saved
+  # watchlists/AOIs, as a SQLite file. Survives `down` and image rebuilds.
+  # (The intel notebook is client-side localStorage — no server state.)
+  osiris-data:
 
 networks:
   umami_default:

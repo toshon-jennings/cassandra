@@ -57,3 +57,6 @@ scanner_backend_backup.js
 
 # Security - Prevent accidental manual leaks
 *Manual*.md
+
+# Local SQLite persistence (dev)
+/data/

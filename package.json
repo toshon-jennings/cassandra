@@ -1,6 +1,6 @@
 {
   "name": "osiris",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "dev": "next dev -p 4000",
@@ -32,7 +32,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/google-libphonenumber": "^7.4.30",
-    "@types/node": "^20",
+    "@types/node": "^22.20.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/ws": "^8.18.1",
