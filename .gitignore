@@ -60,3 +60,6 @@ scanner_backend_backup.js
 
 # Local SQLite persistence (dev)
 /data/
+
+# Graphify tool output (generated)
+graphify-out/

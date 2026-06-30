@@ -53,6 +53,7 @@ const err = (...a: unknown[]) => console.error('[osiris-scheduler]', ...a);
 
 export async function startScheduler(): Promise<void> {
   runMigrations();
+  seedWatchlists();
   log('migrations applied — loops starting');
 
   const tick = (name: string, fn: () => Promise<void>) =>
@@ -61,6 +62,30 @@ export async function startScheduler(): Promise<void> {
   tick('snapshot', snapshotLoop); // run once on boot
   setInterval(() => tick('snapshot', snapshotLoop), SNAPSHOT_INTERVAL_MS);
   setInterval(() => tick('briefing', briefingLoop), CLOCK_INTERVAL_MS);
+}
+
+/* ── starter watchlist seed ─────────────────────────────────── */
+
+/**
+ * Insert one starter watchlist on first boot so alerts work out of the box.
+ * Idempotent: skips if any watchlist already exists (won't clobber your own
+ * or re-add after you've set things up). Opt out with OSIRIS_SEED_WATCHLIST=0.
+ * Centre defaults to Philadelphia; override with OSIRIS_HOME_LAT/LNG/RADIUS_KM.
+ */
+function seedWatchlists(): void {
+  const db = getDb();
+  if (!db || process.env.OSIRIS_SEED_WATCHLIST === '0') return;
+  const { c } = db.prepare('SELECT COUNT(*) AS c FROM watchlists').get() as { c: number };
+  if (c > 0) return;
+
+  const lat = Number(process.env.OSIRIS_HOME_LAT ?? 39.9526);
+  const lng = Number(process.env.OSIRIS_HOME_LNG ?? -75.1652);
+  const radius = Number(process.env.OSIRIS_HOME_RADIUS_KM ?? 500);
+  db.prepare('INSERT INTO watchlists (name, rules, enabled) VALUES (?, ?, 1)').run(
+    'Home AOI (starter)',
+    JSON.stringify({ layers: ['news'], min_severity: 'ELEVATED', center: { lat, lng }, radius_km: radius }),
+  );
+  log(`seeded starter watchlist "Home AOI" @ ${lat},${lng} r=${radius}km — edit via /api/watchlists`);
 }
 
 /* ── ingest + dedup (the core primitive) ────────────────────── */
