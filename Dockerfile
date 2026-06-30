@@ -20,6 +20,11 @@ COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
+# SQLite data dir, owned by nextjs so a fresh named volume mounted here
+# inherits writable ownership (Docker copies the path's ownership on init).
+RUN mkdir -p /data && chown nextjs:nodejs /data
+VOLUME /data
+
 USER nextjs
 EXPOSE 3000
 ENV PORT=3000
