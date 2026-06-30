@@ -23,6 +23,9 @@ services:
       - NODE_ENV=production
       - PORT=3000
       - HOSTNAME=0.0.0.0
+      # Local timezone for the daily briefing hour (OSIRIS_BRIEFING_HOUR).
+      # Node's bundled ICU resolves this DST-aware — no OS tzdata needed.
+      - TZ=America/New_York
       # Persistence + scheduler. SQLite file lives on the osiris-data volume.
       # OSIRIS_WORKER=1 makes this container own the background loops (event
       # ingest, alert rules, daily briefing); set 0 on any replica.
