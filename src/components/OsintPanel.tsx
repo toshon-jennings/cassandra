@@ -9,7 +9,7 @@ import {
   ChevronDown, ChevronUp, Loader2, AlertTriangle, Server,
   Wifi, Lock, MapPin, Bug, Code, Layers, Network, Fingerprint,
   CheckCircle, XCircle, Clock, ExternalLink, Crosshair,
-  Maximize2, Minimize2, Gavel, Bitcoin, Phone, Terminal, ShieldAlert
+  Maximize2, Minimize2, Gavel, Bitcoin, Phone, Terminal, ShieldAlert, X
 } from 'lucide-react';
 import { ipToNumber, numberToIp, calculateSubnetStart, classifyDevice, assessRisk, batchFetch, ShodanInternetDBResponse, SweepDevice } from '@/lib/osint-utils';
 
@@ -36,7 +36,7 @@ const TABS = [
 
 interface OsintPanelProps { isOpen?: boolean; onClose?: () => void; isMobile?: boolean; onSweepVisualize?: (data: any) => void; onScanGeolocate?: (target: string, data: any) => void; }
 
-function OsintPanelInner({ isMobile, onSweepVisualize, onScanGeolocate }: OsintPanelProps) {
+function OsintPanelInner({ isMobile, onClose, onSweepVisualize, onScanGeolocate }: OsintPanelProps) {
   const [activeTab, setActiveTab] = useState('scanner');
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [query, setQuery] = useState('');
@@ -51,6 +51,22 @@ function OsintPanelInner({ isMobile, onSweepVisualize, onScanGeolocate }: OsintP
   const [sweepCidr, setSweepCidr] = useState(24);
   const [cveCache, setCveCache] = useState<Record<string, any>>({});
   const [expandedDevice, setExpandedDevice] = useState<string | null>(null);
+
+  const handleClose = useCallback(() => {
+    setIsFullScreen(false);
+    onClose?.();
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!onClose || isMobile) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') handleClose();
+    };
+
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [handleClose, isMobile, onClose]);
 
   // Fetch CVE details when a device is expanded in full-screen mode
   const fetchCveDetails = useCallback(async (cveIds: string[]) => {
@@ -1044,9 +1060,16 @@ function OsintPanelInner({ isMobile, onSweepVisualize, onScanGeolocate }: OsintP
             <span className="gotham-tag gotham-tag--info" style={{ fontSize: '9px' }}>EXPANDED VIEW</span>
             <span className="gotham-tag gotham-tag--classified" style={{ fontSize: '8px' }}>{TABS.length} MODULES</span>
           </div>
-          <button onClick={() => setIsFullScreen(false)} className="p-2 hover:bg-white/5 rounded transition-colors text-[var(--text-muted)] hover:text-white">
-            <Minimize2 className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setIsFullScreen(false)} className="p-2 hover:bg-white/5 rounded transition-colors text-[var(--text-muted)] hover:text-white" aria-label="Minimize recon toolkit" title="Minimize">
+              <Minimize2 className="w-5 h-5" />
+            </button>
+            {onClose && (
+              <button type="button" onClick={handleClose} className="p-2 hover:bg-white/5 rounded transition-colors text-[var(--text-muted)] hover:text-white" aria-label="Close recon toolkit" title="Close">
+                <X className="w-5 h-5" />
+              </button>
+            )}
+          </div>
         </div>
         <div className="flex-1 overflow-y-auto p-6 styled-scrollbar">
           <div className="w-full full-screen-mode-content">
@@ -1067,13 +1090,18 @@ function OsintPanelInner({ isMobile, onSweepVisualize, onScanGeolocate }: OsintP
           <span className="gotham-tag gotham-tag--info" style={{ fontSize: '7px', padding: '1px 5px' }}>{TABS.length} TOOLS</span>
         </button>
         <div className="flex items-center gap-3">
-          <button onClick={() => setIsFullScreen(true)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors" title="Full Screen">
+          <button type="button" onClick={() => setIsFullScreen(true)} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors" title="Full Screen" aria-label="Expand recon toolkit">
              <Maximize2 className="w-3.5 h-3.5" />
           </button>
           <div className="w-1.5 h-1.5 rounded-full bg-[var(--cyan-primary)] animate-osiris-pulse" />
-          <button onClick={() => setExpanded(!expanded)}>
+          <button type="button" onClick={() => setExpanded(!expanded)} aria-label={expanded ? 'Collapse recon toolkit' : 'Expand recon toolkit'}>
             {expanded ? <ChevronUp className="w-3.5 h-3.5 text-[var(--text-muted)]" /> : <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />}
           </button>
+          {onClose && (
+            <button type="button" onClick={handleClose} className="p-1 hover:bg-white/5 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors" aria-label="Close recon toolkit" title="Close">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
       <AnimatePresence>
