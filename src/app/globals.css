@@ -2,12 +2,13 @@
 @import "tailwindcss";
 
 /* ═══════════════════════════════════════════════════════════════
-   OSIRIS — Global Intelligence Platform Design System
-   Egyptian Mythology × Dark Ops × Glassmorphism
+   CASSANDRA — Global Intelligence Platform Design System
+   Classical restraint × Dark Ops HUD — one deliberate accent,
+   semantic color only where it's signal, not decoration.
    ═══════════════════════════════════════════════════════════════ */
 
 :root {
-  /* ── Core Palette (Anthropic Dark) ── */
+  /* ── Surface — dark command-console base, kept as-is ── */
   --bg-void: #141414;
   --bg-primary: #1A1A1A;
   --bg-secondary: #222222;
@@ -15,26 +16,34 @@
   --bg-panel: rgba(26, 26, 26, 0.92);
   --bg-panel-solid: #1E1E1E;
 
-  /* ── Primary Accent (Anthropic Warm Gray / Muted Coral) ── */
-  --accent-primary: #D97757;
-  --accent-light: #E8987C;
-  --accent-dim: #A05030;
-  --accent-glow: rgba(217, 119, 87, 0.2);
+  /* ── Brand accent — the one deliberate color, echoed in the mark ── */
+  --gold-primary: #D97757;
+  --gold-light: #E8987C;
+  --gold-dim: #A05030;
+  --gold-glow: rgba(217, 119, 87, 0.2);
+  --gold-rgb: 217, 119, 87;
 
-  /* ── Secondary Accent (Cool Gray-Blue) ── */
+  /* ── Secondary accent — reserved for "the other voice" (operator input,
+       data streams) vs. the brand/system voice. Not decorative filler. ── */
   --cyan-primary: #7B9CB8;
   --cyan-dim: #4A6B7A;
   --cyan-glow: rgba(123, 156, 184, 0.15);
+  --cyan-rgb: 123, 156, 184;
 
-  /* ── Alert Colors ── */
+  /* ── Alert colors — semantic only. Single source of truth; nothing
+       elsewhere should hardcode a competing red/orange/green. ── */
   --alert-red: #E06C75;
+  --alert-red-rgb: 224, 108, 117;
   --alert-orange: #E5A06B;
+  --alert-orange-rgb: 229, 160, 107;
   --alert-green: #98C379;
+  --alert-green-rgb: 152, 195, 121;
   --alert-blue: #61AFEF;
 
-  /* ── Accent Colors (layer-specific) ── */
-  --accent-weather: #C678DD;
-  --accent-nuclear: #56B6C2;
+  /* ── Retired one-off decorative hues (were purple/teal) — alias the
+       existing accents instead of adding hues nothing else uses. ── */
+  --accent-weather: var(--cyan-primary);
+  --accent-nuclear: var(--gold-primary);
 
   /* ── Borders ── */
   --border-primary: rgba(255, 255, 255, 0.08);
@@ -42,11 +51,12 @@
   --border-active: rgba(217, 119, 87, 0.5);
   --border-cyan: rgba(123, 156, 184, 0.2);
 
-  /* ── Text ── */
-  --text-primary: #ECECEC;
-  --text-secondary: #A0A0A0;
-  --text-muted: #666666;
-  --text-heading: #F7F7F7;
+  /* ── Text — warmed slightly toward the wordmark's paper tone,
+       instead of cold neutral gray ── */
+  --text-primary: #EDEAE3;
+  --text-secondary: #A8A29A;
+  --text-muted: #6E6A62;
+  --text-heading: #F5F2EA;
   --text-gold: #D97757;
   --text-cyan: #7B9CB8;
 
@@ -64,56 +74,10 @@
   /* ── Spacing (responsive) ── */
   --panel-gap: 12px;
   --edge-pad: 20px;
-
-  /* ── Gold RGB (legacy compat) ── */
-  --gold-rgb: 217, 119, 87;
-  --cyan-rgb: 123, 156, 184;
 }
 
-/* 🔥
-   THEME TRANSITION SYSTEM
-   🔥 */
 * {
   transition: none;
-}
-
-/* ═══════════════════════════════════════════════════════════════
-   THEME: GHOST PROTOCOL (DEEP VIOLET / PHANTOM OPS)
-   ═══════════════════════════════════════════════════════════════ */
-body.theme-ghost {
-  --gold-rgb: 217, 119, 87;
-  --cyan-rgb: 123, 156, 184;
-  --bg-void: #141414;
-  --bg-primary: #1A1A1A;
-  --bg-secondary: #222222;
-  --bg-tertiary: #2A2A2A;
-  --bg-panel: rgba(26, 26, 26, 0.92);
-  --bg-panel-solid: #1E1E1E;
-
-  --gold-primary: #D97757;
-  --gold-light: #E8987C;
-  --gold-dim: #A05030;
-  --gold-glow: rgba(217, 119, 87, 0.2);
-
-  --cyan-primary: #7B9CB8;
-  --cyan-dim: #4A6B7A;
-  --cyan-glow: rgba(123, 156, 184, 0.15);
-
-  --border-primary: rgba(255, 255, 255, 0.08);
-  --border-secondary: rgba(255, 255, 255, 0.04);
-  --border-active: rgba(217, 119, 87, 0.5);
-  --border-cyan: rgba(123, 156, 184, 0.2);
-
-  --text-primary: #ECECEC;
-  --text-secondary: #A0A0A0;
-  --text-muted: #666666;
-  --text-heading: #F7F7F7;
-  --text-gold: #D97757;
-  --text-cyan: #7B9CB8;
-
-  --scrollbar-thumb: rgba(255, 255, 255, 0.1);
-  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.2);
-  --hover-accent: rgba(217, 119, 87, 0.08);
 }
 
 @theme inline {
@@ -293,10 +257,10 @@ html, body {
 .layer-toggle.active::after { left: 15px; background: var(--gold-primary); box-shadow: 0 0 8px rgba(var(--gold-rgb), 0.5); }
 
 /* ── Risk Badges ── */
-.risk-critical { color: #FF3D3D; text-shadow: 0 0 8px rgba(255, 61, 61, 0.5); }
-.risk-high { color: #FF9500; text-shadow: 0 0 8px rgba(255, 149, 0, 0.3); }
-.risk-medium { color: #D97757; }
-.risk-low { color: #00E676; }
+.risk-critical { color: var(--alert-red); }
+.risk-high { color: var(--alert-orange); }
+.risk-medium { color: var(--gold-primary); }
+.risk-low { color: var(--alert-green); }
 
 /* ── CRT Scanlines ── */
 .crt-scanlines {
@@ -667,8 +631,8 @@ html, body {
 .stat-value-glow--alert {
   color: var(--alert-red);
   text-shadow:
-    0 0 8px rgba(255, 61, 61, 0.3),
-    0 0 20px rgba(255, 61, 61, 0.15);
+    0 0 8px rgba(var(--alert-red-rgb), 0.3),
+    0 0 20px rgba(var(--alert-red-rgb), 0.15);
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -786,13 +750,13 @@ html, body {
    8. THREAT LEVEL BADGES — Color-coded with pulse animations
    ───────────────────────────────────────────────────────────── */
 @keyframes threat-pulse-critical {
-  0%, 100% { box-shadow: 0 0 6px rgba(255, 61, 61, 0.4), inset 0 0 6px rgba(255, 61, 61, 0.1); }
-  50% { box-shadow: 0 0 16px rgba(255, 61, 61, 0.6), inset 0 0 10px rgba(255, 61, 61, 0.15); }
+  0%, 100% { box-shadow: 0 0 6px rgba(var(--alert-red-rgb), 0.4), inset 0 0 6px rgba(var(--alert-red-rgb), 0.1); }
+  50% { box-shadow: 0 0 16px rgba(var(--alert-red-rgb), 0.6), inset 0 0 10px rgba(var(--alert-red-rgb), 0.15); }
 }
 
 @keyframes threat-pulse-high {
-  0%, 100% { box-shadow: 0 0 6px rgba(255, 149, 0, 0.3), inset 0 0 6px rgba(255, 149, 0, 0.08); }
-  50% { box-shadow: 0 0 14px rgba(255, 149, 0, 0.5), inset 0 0 8px rgba(255, 149, 0, 0.12); }
+  0%, 100% { box-shadow: 0 0 6px rgba(var(--alert-orange-rgb), 0.3), inset 0 0 6px rgba(var(--alert-orange-rgb), 0.08); }
+  50% { box-shadow: 0 0 14px rgba(var(--alert-orange-rgb), 0.5), inset 0 0 8px rgba(var(--alert-orange-rgb), 0.12); }
 }
 
 @keyframes threat-pulse-elevated {
@@ -817,15 +781,15 @@ html, body {
 
 .threat-badge-critical {
   color: var(--alert-red);
-  background: rgba(255, 61, 61, 0.1);
-  border-color: rgba(255, 61, 61, 0.3);
+  background: rgba(var(--alert-red-rgb), 0.1);
+  border-color: rgba(var(--alert-red-rgb), 0.3);
   animation: threat-pulse-critical 1.8s ease-in-out infinite;
 }
 
 .threat-badge-high {
   color: var(--alert-orange);
-  background: rgba(255, 149, 0, 0.1);
-  border-color: rgba(255, 149, 0, 0.25);
+  background: rgba(var(--alert-orange-rgb), 0.1);
+  border-color: rgba(var(--alert-orange-rgb), 0.25);
   animation: threat-pulse-high 2.2s ease-in-out infinite;
 }
 
@@ -838,9 +802,9 @@ html, body {
 
 .threat-badge-nominal {
   color: var(--alert-green);
-  background: rgba(0, 230, 118, 0.08);
-  border-color: rgba(0, 230, 118, 0.2);
-  box-shadow: 0 0 4px rgba(0, 230, 118, 0.15);
+  background: rgba(var(--alert-green-rgb), 0.08);
+  border-color: rgba(var(--alert-green-rgb), 0.2);
+  box-shadow: 0 0 4px rgba(var(--alert-green-rgb), 0.15);
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -1110,7 +1074,7 @@ html, body {
   height: 10px;
   border-radius: 50%;
   background: var(--alert-red);
-  box-shadow: 0 0 6px rgba(255, 61, 61, 0.5);
+  box-shadow: 0 0 6px rgba(var(--alert-red-rgb), 0.5);
 }
 
 .notification-pulse::before {
@@ -1385,10 +1349,10 @@ html, body {
   text-transform: uppercase;
   border: 1px solid;
 }
-.gotham-tag--critical { background: rgba(255,61,61,0.12); color: #FF3D3D; border-color: rgba(255,61,61,0.3); }
-.gotham-tag--high { background: rgba(255,149,0,0.12); color: #FF9500; border-color: rgba(255,149,0,0.3); }
-.gotham-tag--medium { background: rgba(var(--gold-rgb),0.12); color: #D97757; border-color: rgba(var(--gold-rgb),0.3); }
-.gotham-tag--low { background: rgba(0,230,118,0.12); color: #00E676; border-color: rgba(0,230,118,0.3); }
+.gotham-tag--critical { background: rgba(var(--alert-red-rgb),0.12); color: var(--alert-red); border-color: rgba(var(--alert-red-rgb),0.3); }
+.gotham-tag--high { background: rgba(var(--alert-orange-rgb),0.12); color: var(--alert-orange); border-color: rgba(var(--alert-orange-rgb),0.3); }
+.gotham-tag--medium { background: rgba(var(--gold-rgb),0.12); color: var(--gold-primary); border-color: rgba(var(--gold-rgb),0.3); }
+.gotham-tag--low { background: rgba(var(--alert-green-rgb),0.12); color: var(--alert-green); border-color: rgba(var(--alert-green-rgb),0.3); }
 .gotham-tag--info { background: rgba(var(--cyan-rgb),0.08); color: var(--cyan-primary); border-color: rgba(var(--cyan-rgb),0.2); }
 .gotham-tag--classified { background: rgba(var(--gold-rgb),0.08); color: var(--gold-primary); border-color: rgba(var(--gold-rgb),0.25); letter-spacing: 0.2em; }
 
@@ -1598,14 +1562,14 @@ html, body {
 
 /* Variant: Alert accent for critical items */
 .gotham-card--alert {
-  border-left-color: rgba(255, 61, 61, 0.4);
+  border-left-color: rgba(var(--alert-red-rgb), 0.4);
 }
 
 .gotham-card--alert:hover {
   border-left-color: var(--alert-red);
   box-shadow:
     0 8px 32px rgba(0, 0, 0, 0.5),
-    0 0 20px rgba(255, 61, 61, 0.06);
+    0 0 20px rgba(var(--alert-red-rgb), 0.06);
 }
 
 .gotham-card__header {
@@ -1679,8 +1643,8 @@ html, body {
 .gotham-stat__value--alert {
   color: var(--alert-red);
   text-shadow:
-    0 0 10px rgba(255, 61, 61, 0.25),
-    0 0 30px rgba(255, 61, 61, 0.1);
+    0 0 10px rgba(var(--alert-red-rgb), 0.25),
+    0 0 30px rgba(var(--alert-red-rgb), 0.1);
 }
 
 .gotham-stat__label {
@@ -1826,28 +1790,28 @@ html, body {
 /* ── Priority Level Tags ── */
 .gotham-tag-critical {
   color: var(--alert-red);
-  background: rgba(255, 61, 61, 0.1);
-  border-color: rgba(255, 61, 61, 0.25);
-  box-shadow: 0 0 8px rgba(255, 61, 61, 0.1);
+  background: rgba(var(--alert-red-rgb), 0.1);
+  border-color: rgba(var(--alert-red-rgb), 0.25);
+  box-shadow: 0 0 8px rgba(var(--alert-red-rgb), 0.1);
 }
 
 .gotham-tag-critical:hover {
-  background: rgba(255, 61, 61, 0.15);
-  border-color: rgba(255, 61, 61, 0.35);
-  box-shadow: 0 0 14px rgba(255, 61, 61, 0.15);
+  background: rgba(var(--alert-red-rgb), 0.15);
+  border-color: rgba(var(--alert-red-rgb), 0.35);
+  box-shadow: 0 0 14px rgba(var(--alert-red-rgb), 0.15);
 }
 
 .gotham-tag-high {
   color: var(--alert-orange);
-  background: rgba(255, 149, 0, 0.08);
-  border-color: rgba(255, 149, 0, 0.2);
-  box-shadow: 0 0 6px rgba(255, 149, 0, 0.08);
+  background: rgba(var(--alert-orange-rgb), 0.08);
+  border-color: rgba(var(--alert-orange-rgb), 0.2);
+  box-shadow: 0 0 6px rgba(var(--alert-orange-rgb), 0.08);
 }
 
 .gotham-tag-high:hover {
-  background: rgba(255, 149, 0, 0.13);
-  border-color: rgba(255, 149, 0, 0.3);
-  box-shadow: 0 0 12px rgba(255, 149, 0, 0.12);
+  background: rgba(var(--alert-orange-rgb), 0.13);
+  border-color: rgba(var(--alert-orange-rgb), 0.3);
+  box-shadow: 0 0 12px rgba(var(--alert-orange-rgb), 0.12);
 }
 
 .gotham-tag-medium {
@@ -1863,13 +1827,13 @@ html, body {
 
 .gotham-tag-low {
   color: var(--alert-green);
-  background: rgba(0, 230, 118, 0.07);
-  border-color: rgba(0, 230, 118, 0.15);
+  background: rgba(var(--alert-green-rgb), 0.07);
+  border-color: rgba(var(--alert-green-rgb), 0.15);
 }
 
 .gotham-tag-low:hover {
-  background: rgba(0, 230, 118, 0.1);
-  border-color: rgba(0, 230, 118, 0.25);
+  background: rgba(var(--alert-green-rgb), 0.1);
+  border-color: rgba(var(--alert-green-rgb), 0.25);
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -1954,7 +1918,7 @@ html, body {
 /* Variant: Alert (red) for critical status */
 .gotham-pulse-ring--alert::before {
   background: var(--alert-red);
-  box-shadow: 0 0 8px rgba(255, 61, 61, 0.4);
+  box-shadow: 0 0 8px rgba(var(--alert-red-rgb), 0.4);
 }
 
 .gotham-pulse-ring--alert::after,
@@ -1965,7 +1929,7 @@ html, body {
 /* Variant: Nominal (green) */
 .gotham-pulse-ring--nominal::before {
   background: var(--alert-green);
-  box-shadow: 0 0 6px rgba(0, 230, 118, 0.3);
+  box-shadow: 0 0 6px rgba(var(--alert-green-rgb), 0.3);
 }
 
 .gotham-pulse-ring--nominal::after,
@@ -2153,15 +2117,15 @@ html, body {
 /* Variant: Green — operational / live */
 .gotham-badge--live {
   color: var(--alert-green);
-  background: rgba(0, 230, 118, 0.06);
-  border-color: rgba(0, 230, 118, 0.15);
+  background: rgba(var(--alert-green-rgb), 0.06);
+  border-color: rgba(var(--alert-green-rgb), 0.15);
 }
 
 /* Variant: Red — alert / error */
 .gotham-badge--alert {
   color: var(--alert-red);
-  background: rgba(255, 61, 61, 0.08);
-  border-color: rgba(255, 61, 61, 0.2);
+  background: rgba(var(--alert-red-rgb), 0.08);
+  border-color: rgba(var(--alert-red-rgb), 0.2);
 }
 
 /* With dot indicator */
