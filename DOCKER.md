@@ -1,10 +1,10 @@
-# Self-Hosting OSIRIS with Docker
+# Self-Hosting CASSANDRA with Docker
 
-OSIRIS ships as a self-contained Next.js standalone build. This guide covers
+CASSANDRA ships as a self-contained Next.js standalone build. This guide covers
 running it with Docker / Docker Compose, deploying it as a [CasaOS](https://casaos.io)
 app, and configuring the optional API keys.
 
-> **TL;DR:** OSIRIS runs fully **without any API keys**. All core feeds
+> **TL;DR:** CASSANDRA runs fully **without any API keys**. All core feeds
 > (aviation, satellites, fires, earthquakes, weather, news, CVEs) use public
 > keyless sources. Keys only matter for the optional RECON scanner backend and
 > for raising rate limits on a few feeds.
@@ -32,7 +32,7 @@ What the compose file does:
   always builds from local source; run `docker compose up -d --build` after
   pulling new code to rebuild.
 - **`env_file: .env` (`required: false`)** — if a `.env` file exists its
-  values are injected into the container; if it's missing, OSIRIS still starts
+  values are injected into the container; if it's missing, CASSANDRA still starts
   with the keyless feeds.
 - **`ports: ${OSIRIS_PORT:-3000}:3000`** — the web UI. The container always
   listens on 3000; the published **host** port is `OSIRIS_PORT` (default
@@ -83,7 +83,7 @@ reads.
 2. CasaOS dashboard → **`+`** → **Install a customized app** → paste the
    contents of `docker-compose.yml`.
    *(or simply run `docker compose up -d` from the cloned directory).*
-3. OSIRIS appears on the dashboard with its icon, reachable on host port
+3. CASSANDRA appears on the dashboard with its icon, reachable on host port
    `3000` (or whatever `OSIRIS_PORT` you set in `.env`).
 
 The app icon is the gold Eye-of-Horus mark in
@@ -110,7 +110,7 @@ Copy `.env.template` to `.env` and fill in only what you need.
 | `SCANNER_KEY` | Shared secret; **must equal the backend's `OSIRIS_KEY`** | RECON toolkit |
 
 Without `SCANNER_URL`/`SCANNER_KEY` the RECON endpoints return `503` and the
-rest of OSIRIS works normally. Generate a key with `openssl rand -hex 32`.
+rest of CASSANDRA works normally. Generate a key with `openssl rand -hex 32`.
 
 ### Optional keys (reserved / for higher rate limits)
 

@@ -1,4 +1,4 @@
-name: osiris
+name: cassandra
 services:
   osiris:
     # Builds the image locally from the Dockerfile in this repo. This fork
@@ -87,16 +87,17 @@ x-casaos:
   category: Network
   description:
     en_us: >-
-      OSIRIS is a production-grade open-source OSINT situational-awareness
-      dashboard. It aggregates real-time global intelligence across aviation,
-      maritime, CCTV networks, seismic activity, wildfires, news feeds,
-      weather, space weather, cyber threats (CVEs) and conflict zones into a
-      single GPU-accelerated MapLibre interface. Most features work with no
-      API keys.
+      CASSANDRA is a production-grade open-source OSINT situational-awareness
+      and forecasting dashboard. It aggregates real-time global intelligence
+      across aviation, maritime, CCTV networks, seismic activity, wildfires,
+      news feeds, weather, space weather, cyber threats (CVEs) and conflict
+      zones into a single GPU-accelerated MapLibre interface, with an AI
+      oracle that forecasts across 24h/week/month/year horizons. Most
+      features work with no API keys.
   tagline:
-    en_us: Real-time global OSINT intelligence dashboard
+    en_us: Real-time global OSINT intelligence & forecasting dashboard
   title:
-    en_us: OSIRIS
+    en_us: CASSANDRA
   icon: https://raw.githubusercontent.com/Aiacos/osiris/master/public/casaos-icon.png
   thumbnail: https://raw.githubusercontent.com/Aiacos/osiris/master/public/og-image.png
   screenshot_link:

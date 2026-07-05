@@ -1,6 +1,6 @@
 
 /**
- * OSIRIS — Finland CCTV Cameras (Digitraffic / Fintraffic)
+ * CASSANDRA — Finland CCTV Cameras (Digitraffic / Fintraffic)
  * Source: https://tie.digitraffic.fi/api/weathercam/v1/stations
  * ~470 weathercam stations across Finland — NO API KEY NEEDED
  */
@@ -9,7 +9,7 @@ export async function fetchFinlandCameras(): Promise<any[]> {
   try {
     const res = await fetch('https://tie.digitraffic.fi/api/weathercam/v1/stations', {
       signal: AbortSignal.timeout(12000),
-      headers: { 'Digitraffic-User': 'OSIRIS/1.0' },
+      headers: { 'Digitraffic-User': 'CASSANDRA/1.0' },
     });
     if (!res.ok) return [];
 

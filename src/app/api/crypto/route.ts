@@ -23,7 +23,7 @@ export async function GET() {
       `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true&include_market_cap=true`,
       {
         signal: AbortSignal.timeout(10000),
-        headers: { Accept: 'application/json', 'User-Agent': 'OSIRIS-Intelligence-Platform' },
+        headers: { Accept: 'application/json', 'User-Agent': 'CASSANDRA-Intelligence-Platform' },
         cache: 'no-store',
       },
     );
