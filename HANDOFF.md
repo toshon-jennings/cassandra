@@ -14,6 +14,9 @@ Maintain and improve the OSIRIS Next.js intelligence dashboard with small, verif
 - [x] Replace plaintext AI Analyst localStorage key storage with PIN-gated AES-GCM ciphertext storage.
 - [x] Supersede browser key storage entirely: AI Analyst custom key now saves server-side to `.env.local`; the key never touches the browser.
 - [x] Validate build/lint and smoke the new routes/UI.
+- [x] Clear the safe ESLint baseline (71 fixes: unused imports, optional catch bindings, dead code). `tsc` clean.
+- [x] Checkpoint commit `59138af` (v0.2.4), pushed to `origin/master`; changelog Apple Note updated.
+- [ ] Remaining 382 ESLint problems (320 `no-explicit-any`, 40 `react-hooks/refs`, 11 `exhaustive-deps`, 6 `set-state-in-effect`, 4 `no-img-element`, 1 `purity`) — deferred to a scoped Jules task. Guardrails: no `eslint-disable`, define real types (no blind `unknown` casts), keep `tsc` green, preserve runtime behavior (hooks fixes are behavior-sensitive — verify).
 
 ## Notes
 - No root `SUMMARY.md` exists yet.
