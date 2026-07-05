@@ -86,7 +86,7 @@ reads.
 3. CASSANDRA appears on the dashboard with its icon, reachable on host port
    `3000` (or whatever `OSIRIS_PORT` you set in `.env`).
 
-The app icon is the gold Eye-of-Horus mark in
+The app icon is the copper Cassandra mark in
 `public/casaos-icon.png` (512×512 PNG), referenced by the `icon:` URL in the
 metadata.
 
