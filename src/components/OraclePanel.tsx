@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronDown, Eye, Loader2, MapPin, MessageCircle, Send, Sparkles } from 'lucide-react';
+import { BarChart3, ChevronDown, Eye, Loader2, MapPin, MessageCircle, Send, Sparkles, Users } from 'lucide-react';
+
+type Agent = {
+  name: string;
+  probability: number;
+  note?: string;
+};
 
 type Prediction = {
   id: string;
@@ -13,6 +19,9 @@ type Prediction = {
   location?: string;
   lat?: number | null;
   lng?: number | null;
+  agents?: Agent[];
+  base_probability?: number | null;
+  split?: boolean;
 };
 
 type OracleState = {
@@ -27,6 +36,13 @@ type Links = {
   oracle?: boolean;
   model?: string;
   prediction_count?: number;
+};
+
+type PersonaScore = {
+  persona: string;
+  brier_score: number | null;
+  resolved_count: number;
+  pending_count: number;
 };
 
 const HORIZONS: Array<{ key: Prediction['horizon']; label: string; color: string }> = [
@@ -59,6 +75,9 @@ export default function OraclePanel({
   const [chat, setChat] = useState<Array<{ role: 'user' | 'oracle'; content: string }>>([]);
   const [message, setMessage] = useState('');
   const [chatBusy, setChatBusy] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [showScorecard, setShowScorecard] = useState(false);
+  const [scorecard, setScorecard] = useState<PersonaScore[]>([]);
 
   const refresh = useCallback(async () => {
     try {
@@ -91,6 +110,17 @@ export default function OraclePanel({
       })
       .catch(() => setModels([]));
   }, []);
+
+  const loadScorecard = useCallback(() => {
+    fetch('/api/oracle/scorecard', { cache: 'no-store' })
+      .then((res) => res.ok ? res.json() : null)
+      .then((data) => setScorecard(data?.personas || []))
+      .catch(() => setScorecard([]));
+  }, []);
+
+  useEffect(() => {
+    if (showScorecard) loadScorecard();
+  }, [showScorecard, loadScorecard]);
 
   const predict = async () => {
     setBusy(true);
@@ -161,6 +191,14 @@ export default function OraclePanel({
         <div className="flex items-center gap-2">
           <span title={links.oracle ? 'Local model reachable' : 'Local model offline'} className="w-1.5 h-1.5 rounded-full" style={{ background: links.oracle ? 'var(--cyan-primary)' : 'var(--alert-red)' }} />
           <button
+            onClick={() => setShowScorecard((open) => !open)}
+            title="Persona calibration scorecard"
+            className="p-1 rounded"
+            style={{ background: showScorecard ? 'rgba(0,229,255,0.12)' : 'transparent', color: showScorecard ? 'var(--cyan-primary)' : 'var(--text-muted)' }}
+          >
+            <BarChart3 className="w-3 h-3" />
+          </button>
+          <button
             onClick={predict}
             disabled={busy || state.generating}
             className="flex items-center gap-1 text-[9px] font-mono font-bold px-2 py-1 rounded disabled:opacity-50"
@@ -176,6 +214,27 @@ export default function OraclePanel({
         <span>{state.world?.event_count ?? 0} SIGNALS · {Object.keys(domains).length} DOMAINS</span>
         <span>{timeAgo(state.last_run_ms)}</span>
       </div>
+
+      {showScorecard && (
+        <div className="mb-3 rounded-lg border border-[var(--border-secondary)] p-2" style={{ background: 'rgba(255,255,255,0.02)' }}>
+          <div className="flex items-center gap-1.5 mb-1.5 text-[8px] font-mono text-[var(--text-muted)] tracking-wider">
+            <BarChart3 className="w-3 h-3" /> CALIBRATION SCORECARD
+          </div>
+          {scorecard.length === 0 && (
+            <div className="text-[8px] font-mono text-[var(--text-muted)] py-1">
+              No resolved predictions yet. 24h-horizon forecasts self-resolve ~48h after each run.
+            </div>
+          )}
+          {scorecard.map((score) => (
+            <div key={score.persona} className="flex items-center justify-between gap-2 py-0.5">
+              <span className="text-[8px] font-mono text-[var(--text-secondary)] tracking-wide">{score.persona.toUpperCase()}</span>
+              <span className="text-[8px] font-mono text-[var(--text-muted)]">
+                {score.brier_score != null ? `Brier ${score.brier_score.toFixed(3)}` : 'no resolved forecasts'} · {score.resolved_count} resolved, {score.pending_count} pending
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="relative mb-3">
         <button
@@ -215,28 +274,81 @@ export default function OraclePanel({
               <span className="w-1.5 h-1.5 rounded-full" style={{ background: group.color }} />
               <span className="text-[9px] font-mono tracking-widest" style={{ color: group.color }}>{group.label}</span>
             </div>
-            {group.predictions.map((prediction) => (
-              <button
+            {group.predictions.map((prediction) => {
+              const hasSwarm = (prediction.agents?.length ?? 0) > 0;
+              const isExpanded = expandedId === prediction.id;
+              return (
+              <div
                 key={prediction.id}
-                onClick={() => prediction.lat != null && prediction.lng != null && onLocate?.(prediction.lat, prediction.lng)}
                 className="w-full text-left rounded-lg border border-[var(--border-secondary)] p-2 mb-1.5 hover:border-[var(--border-active)] transition-colors"
                 style={{ background: 'rgba(255,255,255,0.02)' }}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-[10px] text-[var(--text-primary)] leading-snug">{prediction.statement}</span>
-                  <span className="text-[11px] font-mono font-bold shrink-0" style={{ color: group.color }}>{Math.round(prediction.probability * 100)}%</span>
-                </div>
-                <div className="h-1 rounded-full bg-[var(--hover-accent)] mt-1.5 overflow-hidden">
-                  <div className="h-full rounded-full" style={{ width: `${Math.round(prediction.probability * 100)}%`, background: group.color }} />
-                </div>
-                {prediction.reasoning && <div className="text-[8px] font-mono text-[var(--text-muted)] mt-1 leading-relaxed">{prediction.reasoning}</div>}
-                {prediction.location && (
-                  <div className="text-[8px] font-mono mt-1 flex items-center gap-1" style={{ color: group.color }}>
-                    <MapPin className="w-2.5 h-2.5" /> {prediction.location}
+                <button
+                  className="w-full text-left"
+                  onClick={() => prediction.lat != null && prediction.lng != null && onLocate?.(prediction.lat, prediction.lng)}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[10px] text-[var(--text-primary)] leading-snug">{prediction.statement}</span>
+                    <span className="text-[11px] font-mono font-bold shrink-0" style={{ color: group.color }}>{Math.round(prediction.probability * 100)}%</span>
                   </div>
+                  <div className="h-1 rounded-full bg-[var(--hover-accent)] mt-1.5 overflow-hidden">
+                    <div className="h-full rounded-full" style={{ width: `${Math.round(prediction.probability * 100)}%`, background: group.color }} />
+                  </div>
+                  {prediction.reasoning && <div className="text-[8px] font-mono text-[var(--text-muted)] mt-1 leading-relaxed">{prediction.reasoning}</div>}
+                  {prediction.location && (
+                    <div className="text-[8px] font-mono mt-1 flex items-center gap-1" style={{ color: group.color }}>
+                      <MapPin className="w-2.5 h-2.5" /> {prediction.location}
+                    </div>
+                  )}
+                </button>
+
+                {hasSwarm && (
+                  <>
+                    <button
+                      onClick={() => setExpandedId(isExpanded ? null : prediction.id)}
+                      className="w-full flex items-center gap-1.5 mt-1.5 pt-1.5 border-t border-[var(--border-secondary)]"
+                    >
+                      <Users className="w-2.5 h-2.5 text-[var(--text-muted)]" />
+                      <div className="flex-1 flex items-center gap-1">
+                        {prediction.agents!.map((agent) => (
+                          <span
+                            key={agent.name}
+                            title={`${agent.name}: ${Math.round(agent.probability * 100)}%`}
+                            className="w-1.5 h-1.5 rounded-full"
+                            style={{ background: group.color, opacity: 0.35 + agent.probability * 0.65 }}
+                          />
+                        ))}
+                      </div>
+                      {prediction.split && (
+                        <span className="text-[7px] font-mono font-bold tracking-wider px-1.5 py-0.5 rounded" style={{ color: 'var(--alert-red)', background: 'rgba(255,61,61,0.12)' }}>
+                          SPLIT
+                        </span>
+                      )}
+                      <ChevronDown className={`w-2.5 h-2.5 text-[var(--text-muted)] transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                    </button>
+                    {isExpanded && (
+                      <div className="mt-1.5 flex flex-col gap-1">
+                        {prediction.agents!.map((agent) => (
+                          <div key={agent.name} className="rounded px-1.5 py-1" style={{ background: 'rgba(255,255,255,0.02)' }}>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[8px] font-mono font-bold tracking-wide" style={{ color: group.color }}>{agent.name.toUpperCase()}</span>
+                              <span className="text-[9px] font-mono font-bold" style={{ color: group.color }}>{Math.round(agent.probability * 100)}%</span>
+                            </div>
+                            {agent.note && <div className="text-[8px] font-mono text-[var(--text-muted)] mt-0.5 leading-relaxed">{agent.note}</div>}
+                          </div>
+                        ))}
+                        {prediction.base_probability != null && (
+                          <div className="text-[7px] font-mono text-[var(--text-muted)] px-1 pt-0.5">
+                            Initial oracle estimate: {Math.round(prediction.base_probability * 100)}% → consensus {Math.round(prediction.probability * 100)}%
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
                 )}
-              </button>
-            ))}
+              </div>
+              );
+            })}
           </div>
         ))}
       </div>

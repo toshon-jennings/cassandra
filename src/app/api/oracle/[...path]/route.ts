@@ -5,20 +5,52 @@ import {
   setOracleGenerating,
   setOracleModel,
   setOracleRun,
+  type OracleAgentView,
   type OraclePrediction,
   type OracleRun,
 } from '@/lib/oracle-store';
+import { recordPredictionScores, resolvePrediction, getScorecard } from '@/lib/oracle-scorecard';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 const HORIZONS = ['24h', 'week', 'month', 'year'] as const;
 
+/**
+ * The swarm — each prediction is re-judged by four specialist personas, each
+ * reasoning through its own lens. Personas can be assigned distinct local
+ * Ollama models via SWARM_MODELS="Strategist:llama3.1:70b,Skeptic:qwen3:8b";
+ * unconfigured personas fall back to the oracle's globally selected model.
+ * A persona call failing (bad model, timeout) just drops that persona's
+ * vote for the run rather than failing the whole prediction — the swarm is
+ * an enhancement layered on the base forecast, never a hard dependency.
+ */
+const PERSONAS = [
+  { name: 'Strategist', lens: 'geopolitics, armed conflict, diplomacy, state actors' },
+  { name: 'Economist', lens: 'markets, energy, commodities, the macro economy' },
+  { name: 'Naturalist', lens: 'disasters, seismic activity, severe weather, climate, public health' },
+  { name: 'Skeptic', lens: 'base rates and the null hypothesis — the calibration brake on hype' },
+] as const;
+
+const SPLIT_THRESHOLD = 0.2; // 20-point spread between highest/lowest persona vote
+
+function swarmModelFor(persona: string): string | null {
+  const raw = process.env.SWARM_MODELS || '';
+  for (const pair of raw.split(',')) {
+    const [name, ...modelParts] = pair.split(':');
+    if (name?.trim().toLowerCase() === persona.toLowerCase()) {
+      const model = modelParts.join(':').trim();
+      return model || null;
+    }
+  }
+  return null;
+}
+
 function config() {
   return {
     llm_base_url: (process.env.OSIRIS_ORACLE_BASE_URL || process.env.LLM_BASE_URL || 'http://localhost:11434/v1').replace(/\/$/, ''),
     llm_api_key: process.env.OSIRIS_ORACLE_API_KEY || process.env.LLM_API_KEY || 'ollama',
-    request_timeout: Number(process.env.OSIRIS_ORACLE_TIMEOUT_SEC || process.env.ORACLE_TIMEOUT_SEC || 180),
+    request_timeout: Number(process.env.OSIRIS_ORACLE_TIMEOUT_SEC || process.env.ORACLE_TIMEOUT_SEC || 300),
     predictions_per_horizon: Number(process.env.OSIRIS_ORACLE_PREDICTIONS_PER_HORIZON || process.env.PREDICTIONS_PER_HORIZON || 3),
   };
 }
@@ -45,6 +77,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ path: s
   if (path === 'state/stream') return stream();
   if (path === 'predictions') return predictions(request);
   if (path === 'world') return world(request);
+  if (path === 'scorecard') return NextResponse.json(getScorecard());
   return NextResponse.json({ error: 'Unknown oracle path' }, { status: 404 });
 }
 
@@ -53,8 +86,19 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ path: 
   if (path === 'predict') return predict(request);
   if (path === 'chat') return chat(request);
   if (path === 'model') return model(request);
+  if (path === 'resolve') return resolve(request);
   if (path === 'loop') return NextResponse.json({ loop_enabled: false, note: 'Looping is reserved for the worker service.' });
   return NextResponse.json({ error: 'Unknown oracle path' }, { status: 404 });
+}
+
+async function resolve(request: NextRequest) {
+  const body = await request.json().catch(() => ({}));
+  const predictionId = String(body.predictionId || '').trim();
+  if (!predictionId || typeof body.outcome !== 'boolean') {
+    return NextResponse.json({ error: 'provide predictionId and boolean outcome' }, { status: 400 });
+  }
+  const result = resolvePrediction(predictionId, body.outcome, body.note ? String(body.note).slice(0, 300) : undefined);
+  return NextResponse.json({ ...result, scorecard: getScorecard() });
 }
 
 function publicConfig() {
@@ -184,10 +228,16 @@ async function predict(request: NextRequest) {
     } catch {
       parsed = fallbackPredictions(snapshot.world);
     }
+    try {
+      parsed = await runSwarmDeliberation(parsed, snapshot.world);
+    } catch (error) {
+      console.warn('[osiris-oracle] swarm deliberation failed, keeping base predictions:', error instanceof Error ? error.message : error);
+    }
     run.status = 'done';
     run.ts = Date.now();
     run.predictions = parsed;
     setOracleRun(run);
+    recordPredictionScores(run);
     return NextResponse.json({ status: 'done', run, predictions: parsed, world: snapshot.world });
   } catch (error) {
     run.status = 'error';
@@ -239,7 +289,7 @@ Return ONLY a JSON array. Each element exactly:
 No markdown. No prose outside JSON. If data is thin, still return calibrated best-effort JSON with lower probabilities.`;
 }
 
-async function complete(messages: Array<{ role: string; content: string }>, maxTokens: number) {
+async function complete(messages: Array<{ role: string; content: string }>, maxTokens: number, modelOverride?: string) {
   const cfg = config();
   const state = getOracleState();
   const res = await fetch(`${cfg.llm_base_url}/chat/completions`, {
@@ -249,7 +299,7 @@ async function complete(messages: Array<{ role: string; content: string }>, maxT
       Authorization: `Bearer ${cfg.llm_api_key}`,
     },
     body: JSON.stringify({
-      model: state.model,
+      model: modelOverride || state.model,
       messages,
       temperature: Number(process.env.OSIRIS_ORACLE_TEMPERATURE || process.env.ORACLE_TEMPERATURE || 0.45),
       max_tokens: maxTokens,
@@ -262,6 +312,78 @@ async function complete(messages: Array<{ role: string; content: string }>, maxT
   }
   const data = await res.json();
   return String(data?.choices?.[0]?.message?.content || '');
+}
+
+function swarmPersonaPrompt(persona: (typeof PERSONAS)[number], predictions: OraclePrediction[], world: WorldBrief) {
+  const list = predictions
+    .map((p) => `{"id":"${p.id}","statement":${JSON.stringify(p.statement)},"horizon":"${p.horizon}","initial_probability":${Math.round(p.probability * 100)}}`)
+    .join('\n');
+  // Condensed grounding, not the full world.text: personas judge predictions
+  // already drafted from the full snapshot, so a top-events digest is enough
+  // context — keeps 4 parallel persona calls fast instead of repeating the
+  // full multi-thousand-character brief 4 more times.
+  const digest = world.top_events.slice(0, 20).join('\n- ');
+  return `=== TOP LIVE SIGNALS (${world.event_count} total tracked) ===
+- ${digest}
+
+=== CANDIDATE PREDICTIONS TO JUDGE ===
+${list}
+
+You are the ${persona.name}, reasoning through the lens of: ${persona.lens}.
+For EACH prediction above, give your own probability estimate (0-100) and a one-to-two sentence argument from your lens — agree, revise, or dissent from the initial probability as your expertise dictates.
+Return ONLY a JSON array, one element per prediction, exactly:
+{"id":"<matching id>","probability":0-100,"note":"one-to-two sentence argument from your lens"}
+No markdown. No prose outside JSON.`;
+}
+
+async function runSwarmDeliberation(predictions: OraclePrediction[], world: WorldBrief): Promise<OraclePrediction[]> {
+  if (!predictions.length) return predictions;
+
+  const votesByPersona = await Promise.allSettled(
+    PERSONAS.map(async (persona) => {
+      const text = await complete(
+        [
+          { role: 'system', content: `You are one voice in OSIRIS Oracle's council of specialist forecasters. Stay strictly within your assigned lens. Output strictly JSON.` },
+          { role: 'user', content: swarmPersonaPrompt(persona, predictions, world) },
+        ],
+        800,
+        swarmModelFor(persona.name) || undefined,
+      );
+      const votes = new Map<string, { probability: number; note: string }>();
+      for (const chunk of extractObjects(text)) {
+        try {
+          const item = JSON.parse(chunk);
+          if (!item?.id) continue;
+          const raw = Number(item.probability ?? 50);
+          const probability = Math.max(0, Math.min(1, raw > 1 ? raw / 100 : raw));
+          votes.set(String(item.id), { probability, note: String(item.note || '').trim().slice(0, 400) });
+        } catch {
+          // skip malformed vote
+        }
+      }
+      return { persona: persona.name, votes };
+    }),
+  );
+
+  return predictions.map((prediction) => {
+    const agents: OracleAgentView[] = [];
+    for (const result of votesByPersona) {
+      if (result.status !== 'fulfilled') continue;
+      const vote = result.value.votes.get(prediction.id);
+      if (!vote) continue;
+      agents.push({ name: result.value.persona, probability: Math.round(vote.probability * 100) / 100, note: vote.note });
+    }
+    if (!agents.length) return prediction; // swarm produced nothing usable — keep the base prediction untouched
+    const consensus = agents.reduce((sum, a) => sum + a.probability, 0) / agents.length;
+    const spread = Math.max(...agents.map((a) => a.probability)) - Math.min(...agents.map((a) => a.probability));
+    return {
+      ...prediction,
+      base_probability: prediction.probability,
+      probability: Math.round(consensus * 100) / 100,
+      split: spread >= SPLIT_THRESHOLD,
+      agents,
+    };
+  });
 }
 
 function parsePredictions(text: string): OraclePrediction[] {

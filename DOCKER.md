@@ -14,7 +14,7 @@ app, and configuring the optional API keys.
 ## 1. Docker Compose (recommended)
 
 ```bash
-git clone https://github.com/simplifaisoul/osiris.git
+git clone https://github.com/toshon-jennings/osiris.git
 cd osiris
 
 # optional: configure keys / scanner backend
@@ -27,10 +27,10 @@ Open <http://localhost:3000>.
 
 What the compose file does:
 
-- **`image:` + `build:`** — `image:` points at a prebuilt registry image; the
-  `build:` block is a fallback. `docker compose up -d` uses the registry image
-  if it's available locally or pullable, otherwise builds from the local
-  `Dockerfile`. Run `docker compose pull` to fetch the latest published image.
+- **`build:`** — builds the image locally from this repo's `Dockerfile`. This
+  fork does not publish a prebuilt registry image, so `docker compose up -d`
+  always builds from local source; run `docker compose up -d --build` after
+  pulling new code to rebuild.
 - **`env_file: .env` (`required: false`)** — if a `.env` file exists its
   values are injected into the container; if it's missing, OSIRIS still starts
   with the keyless feeds.
@@ -43,29 +43,16 @@ What the compose file does:
 Common commands:
 
 ```bash
-docker compose pull             # fetch latest published image
 docker compose logs -f          # follow logs
 docker compose up -d --build    # rebuild locally after pulling new code
 docker compose down             # stop & remove
 ```
 
-### Pull the prebuilt image from GHCR
-
-A prebuilt multi-arch-friendly image is published to the GitHub Container
-Registry, so you can run OSIRIS without building anything:
-
-```bash
-docker pull ghcr.io/aiacos/osiris:latest      # or a pinned tag, e.g. :0.1.0
-docker run -d --name osiris \
-  -p 3005:3000 --env-file .env --restart unless-stopped \
-  ghcr.io/aiacos/osiris:latest
-```
-
-> If the package is **private**, authenticate first with a GitHub token that
-> has `read:packages`:
-> `echo $TOKEN | docker login ghcr.io -u <github-user> --password-stdin`.
-> Make it public from the package's **Settings → Danger Zone → Change
-> visibility** to allow anonymous pulls.
+> Note: the original upstream project ([simplifaisoul/osiris](https://github.com/simplifaisoul/osiris))
+> publishes a prebuilt image at `ghcr.io/aiacos/osiris`. That image contains
+> the *upstream* code, not this fork's — don't pull it expecting this repo's
+> features (e.g. the Oracle layer or server-side AI key storage). Build from
+> source here instead.
 
 ### Plain `docker run`
 
