@@ -4,8 +4,7 @@ import { memo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plane, Satellite, Sun, AlertTriangle, Camera,
-  CloudLightning, Ship, Network, Database, Ghost,
-  Flame, Tv, Radio, Mountain, Anchor, Radar
+  CloudLightning, Ship, Network, Database, Ghost
 } from 'lucide-react';
 
 interface LayerPanelProps {

@@ -13,6 +13,7 @@ import {
   type AIProvider,
   type IntelligenceContext,
 } from '@/lib/ai-engine';
+import { getConfigForProvider } from '@/lib/env-key-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -181,7 +182,9 @@ export async function POST(
       model: body.model || getDefaultModel(body.provider as AIProvider),
     };
   } else {
-    const envConfig = getDefaultConfig();
+    // Honor the UI-selected provider (key stays server-side); fall back to
+    // whatever provider is configured in the environment.
+    const envConfig = (body.provider && getConfigForProvider(body.provider)) || getDefaultConfig();
     if (!envConfig) {
       return NextResponse.json(
         {
