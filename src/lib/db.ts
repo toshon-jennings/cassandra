@@ -73,6 +73,18 @@ CREATE TABLE IF NOT EXISTS watchlists (
   enabled     INTEGER NOT NULL DEFAULT 1,                -- 0/1
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS oracle_runs (
+  id          TEXT PRIMARY KEY,
+  ts          TEXT NOT NULL DEFAULT (datetime('now')),
+  model       TEXT NOT NULL,
+  status      TEXT NOT NULL,
+  event_count INTEGER NOT NULL DEFAULT 0,
+  world       TEXT NOT NULL DEFAULT 'null',
+  predictions TEXT NOT NULL DEFAULT '[]',
+  error       TEXT
+);
+CREATE INDEX IF NOT EXISTS oracle_runs_ts_idx ON oracle_runs (ts DESC);
 `;
 
 let migrated = false;

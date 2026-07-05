@@ -122,7 +122,7 @@ export async function GET() {
           scm_alerts.push(`🚨 PANAMA ${panama.risk}: LNG and Agriculture (Corn/Wheat) shipment delays expected.`);
         }
       }
-    } catch (e) {
+    } catch {
       // Ignore if maritime is unreachable
     }
 

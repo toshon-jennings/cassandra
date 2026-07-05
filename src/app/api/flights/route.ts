@@ -7,15 +7,6 @@ import { NextResponse } from 'next/server';
  * Covers 6 global regions for maximum coverage
  */
 
-const REGIONS = [
-  { lat: 39.8, lon: -98.5, dist: 2000 },   // North America
-  { lat: 50.0, lon: 15.0, dist: 2000 },     // Europe
-  { lat: 35.0, lon: 105.0, dist: 2000 },    // Asia
-  { lat: -25.0, lon: 133.0, dist: 2000 },   // Australia
-  { lat: 0.0, lon: 20.0, dist: 2500 },      // Africa
-  { lat: -15.0, lon: -60.0, dist: 2000 },   // South America
-];
-
 // Helicopter type codes
 const HELI_TYPES = new Set([
   'R22','R44','R66','B06','B06T','B204','B205','B206','B212','B222','B230',
@@ -52,22 +43,6 @@ const MILITARY_INDICATORS = new Set([
 ]);
 
 const AIRLINE_CODE_RE = /^([A-Z]{3})\d/;
-
-async function fetchRegion(region: typeof REGIONS[0]): Promise<any[]> {
-  try {
-    const url = `https://api.adsb.lol/v2/point/${region.lat}/${region.lon}/${region.dist}`;
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(12000),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      return data.ac || [];
-    }
-  } catch (e) {
-    console.warn(`Region fetch failed for lat=${region.lat}:`, e);
-  }
-  return [];
-}
 
 function classifyFlight(f: any) {
   const modelUpper = (f.t || '').toUpperCase();
@@ -187,7 +162,7 @@ export async function GET() {
             allRaw.push(ac);
           }
         }
-      } catch(e) {}
+      } catch {}
     }
 
     // Process LADD (Private Jets) flights
@@ -201,7 +176,7 @@ export async function GET() {
             allRaw.push(ac);
           }
         }
-      } catch(e) {}
+      } catch {}
     }
 
     // Process OpenSky flights globally
@@ -226,7 +201,7 @@ export async function GET() {
             });
           }
         }
-      } catch(e) {}
+      } catch {}
     }
 
     // Classify all flights

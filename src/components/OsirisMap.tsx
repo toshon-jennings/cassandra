@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback, memo } from 'react';
-import maplibregl from 'maplibre-gl';
+import maplibregl, { type LayerSpecification, type RasterDEMSourceSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 interface OsirisMapProps {
@@ -161,7 +161,6 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       // Theme colors
       const isGhost = theme === 'ghost';
       const phantomPurple = '#D97757';
-      const phantomDark = '#1A0040';
       const cameraColor = isGhost ? '#D97757' : '#00E676';
       const flightCom = isGhost ? phantomPurple : '#7B9CB8';
       const flightPriv = isGhost ? phantomPurple : '#FFD700';
@@ -1325,7 +1324,7 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
           }));
 
         setGeo('conflict-zones', [...zoneFeatures, ...eventFeatures]);
-      } catch (e) {
+      } catch {
         // Fallback: if API fails, use minimal known zones
         const FALLBACK_ZONES = [
           { label: 'UKRAINE WAR', severity: 'war', lat: 48.5, lng: 31.2, description: 'Ongoing Russian invasion of Ukraine.', sourceUrl: 'https://liveuamap.com/' },
@@ -1509,6 +1508,33 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
 
     try {
       if (enabled) {
+        // ── REAL TERRAIN DEM (public Terrarium tiles, no API key) ──
+        if (!map.getSource('osiris-dem')) {
+          map.addSource('osiris-dem', {
+            type: 'raster-dem',
+            tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+            tileSize: 256,
+            maxzoom: 15,
+            encoding: 'terrarium',
+          } satisfies RasterDEMSourceSpecification);
+        }
+
+        map.setTerrain({ source: 'osiris-dem', exaggeration: 1.35 });
+
+        if (!map.getLayer('osiris-terrain-hillshade')) {
+          map.addLayer({
+            id: 'osiris-terrain-hillshade',
+            source: 'osiris-dem',
+            type: 'hillshade',
+            paint: {
+              'hillshade-shadow-color': '#050608',
+              'hillshade-highlight-color': '#D97757',
+              'hillshade-accent-color': '#7B9CB8',
+              'hillshade-exaggeration': 0.35,
+            },
+          } satisfies LayerSpecification);
+        }
+
         // ── 3D BUILDINGS SOURCE (OpenFreeMap CDN — no API key, globally cached) ──
         if (!map.getSource('osiris-buildings')) {
           map.addSource('osiris-buildings', {
@@ -1524,10 +1550,10 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
             source: 'osiris-buildings',
             'source-layer': 'building',
             type: 'fill-extrusion',
-            minzoom: 14.5,
+            minzoom: 13.5,
             paint: {
               'fill-extrusion-color': [
-                'interpolate', ['linear'], ['get', 'render_height'],
+                'interpolate', ['linear'], ['coalesce', ['get', 'render_height'], ['get', 'height'], 15],
                 0, '#1a1a2e',
                 20, '#16213e',
                 50, '#0f3460',
@@ -1536,18 +1562,18 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
               ],
               'fill-extrusion-height': [
                 'interpolate', ['linear'], ['zoom'],
-                14.5, 0,
-                15.5, ['get', 'render_height']
+                13.5, 0,
+                15, ['coalesce', ['get', 'render_height'], ['get', 'height'], 15]
               ],
               'fill-extrusion-base': [
                 'interpolate', ['linear'], ['zoom'],
-                14.5, 0,
-                15.5, ['get', 'render_min_height']
+                13.5, 0,
+                15, ['coalesce', ['get', 'render_min_height'], ['get', 'min_height'], 0]
               ],
               'fill-extrusion-opacity': [
                 'interpolate', ['linear'], ['zoom'],
-                14.5, 0,
-                15, 0.7,
+                13.5, 0,
+                14.25, 0.72,
               ],
             },
           });
@@ -1560,12 +1586,17 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
 
       } else {
         // ── DISABLE 3D ──
+        map.setTerrain(null);
         if (map.getLayer('osiris-3d-buildings')) map.removeLayer('osiris-3d-buildings');
+        if (map.getLayer('osiris-terrain-hillshade')) map.removeLayer('osiris-terrain-hillshade');
+        if (map.getSource('osiris-buildings')) map.removeSource('osiris-buildings');
+        if (map.getSource('osiris-dem')) map.removeSource('osiris-dem');
+        map.easeTo({ pitch: projection === 'globe' ? 20 : 0, duration: 800 });
       }
     } catch (e) {
       console.warn('[OSIRIS] 3D terrain toggle error:', e);
     }
-  }, [mapReady, activeLayers.terrain_3d]);
+  }, [mapReady, activeLayers.terrain_3d, projection]);
 
   // Satellite / Dark style switching
   useEffect(() => {

@@ -15,7 +15,6 @@ import {
   ChevronDown,
   Loader2,
   Key,
-  Check,
   Trash2,
 } from 'lucide-react';
 import type { IntelligenceContext } from '@/lib/ai-engine';
@@ -103,9 +102,18 @@ interface AiAnalystProps {
   data: DashboardData;
 }
 
+interface ProviderKeyStatus {
+  provider: string;
+  saved: boolean;
+  last4: string | null;
+  model: string | null;
+}
+
 /* ─────────────────────────────────────────────────────────────
    Helpers
    ───────────────────────────────────────────────────────────── */
+
+const AI_KEY_ENDPOINT = '/api/settings/ai-key';
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -194,26 +202,48 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState('');
-  const [keySaved, setKeySaved] = useState(false);
-  // Initialized to defaults; the useEffect below hydrates saved values on the client.
-  // (Reading localStorage in a useState initializer crashes during SSR.)
+  const [providerStatus, setProviderStatus] = useState<ProviderKeyStatus[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [keyStatus, setKeyStatus] = useState('');
+  // Initialized to defaults; the useEffect below hydrates the active provider
+  // from the server on the client.
   const [aiProvider, setAiProvider] = useState('openrouter');
   const [aiModel, setAiModel] = useState('');
+
+  // Saved-key status for the currently selected provider (source of truth is
+  // the server; keys live in .env.local, never in the browser).
+  const currentStatus = providerStatus.find((p) => p.provider === aiProvider);
+  const keySaved = Boolean(currentStatus?.saved);
+  const keyLast4 = currentStatus?.last4 ?? null;
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  // Load saved config on mount
+  // Load saved-key status from the server on mount. Also purge any legacy
+  // browser-stored key: earlier versions kept the key (plaintext, then
+  // encrypted) in localStorage; keys now live server-side in .env.local.
   useEffect(() => {
-    const savedKey = localStorage.getItem('osiris-ai-key');
-    const savedProvider = localStorage.getItem('osiris-ai-provider');
-    const savedModel = localStorage.getItem('osiris-ai-model');
-    if (savedKey) {
-      setApiKeyInput(savedKey);
-      setKeySaved(true);
-    }
-    if (savedProvider) setAiProvider(savedProvider);
-    if (savedModel) setAiModel(savedModel);
+    ['osiris-ai-key', 'osiris-ai-key-v2', 'osiris-ai-provider', 'osiris-ai-model'].forEach((k) =>
+      localStorage.removeItem(k)
+    );
+
+    let cancelled = false;
+    fetch(AI_KEY_ENDPOINT)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((payload) => {
+        if (cancelled || !payload?.providers) return;
+        const providers = payload.providers as ProviderKeyStatus[];
+        setProviderStatus(providers);
+        const active = providers.find((p) => p.saved);
+        if (active) {
+          setAiProvider(active.provider);
+          if (active.model) setAiModel(active.model);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Auto-scroll to bottom
@@ -232,16 +262,11 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
     return { 'Content-Type': 'application/json' };
   }, []);
 
-  const getAIConfig = useCallback((): { provider: string; model: string; apiKey: string } => {
-    const savedKey = localStorage.getItem('osiris-ai-key');
-    const savedProvider = localStorage.getItem('osiris-ai-provider') || 'openrouter';
-    const savedModel = localStorage.getItem('osiris-ai-model') || '';
-    return {
-      provider: savedProvider,
-      model: savedModel,
-      apiKey: savedKey || '',
-    };
-  }, []);
+  const getAIConfig = useCallback((): { provider: string; model: string } => {
+    // Key is resolved server-side from .env.local; only the provider/model
+    // selection is sent from the browser.
+    return { provider: aiProvider, model: aiModel };
+  }, [aiProvider, aiModel]);
 
   const handleSend = useCallback(async () => {
     const query = inputText.trim();
@@ -295,7 +320,7 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [inputText, isLoading, data, getHeaders]);
+  }, [inputText, isLoading, data, getHeaders, getAIConfig]);
 
   const handleBriefing = useCallback(async () => {
     if (isLoading) return;
@@ -347,7 +372,7 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [isLoading, data, getHeaders]);
+  }, [isLoading, data, getHeaders, getAIConfig]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -359,26 +384,53 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
     [handleSend]
   );
 
-  const saveApiKey = useCallback(() => {
+  const saveApiKey = useCallback(async () => {
     const key = apiKeyInput.trim();
-    if (key) {
-      localStorage.setItem('osiris-ai-key', key);
-      localStorage.setItem('osiris-ai-provider', aiProvider);
-      if (aiModel.trim()) localStorage.setItem('osiris-ai-model', aiModel.trim());
-      else localStorage.removeItem('osiris-ai-model');
-      setKeySaved(true);
-      setTimeout(() => setShowSettings(false), 600);
+    if (!key) return;
+    setBusy(true);
+    setKeyStatus('');
+    try {
+      const res = await fetch(AI_KEY_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: aiProvider,
+          apiKey: key,
+          model: aiModel.trim() || undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+      setProviderStatus(json.providers as ProviderKeyStatus[]);
+      setApiKeyInput('');
+      setKeyStatus('Key saved to .env.local on the server. It never touches browser storage.');
+      setTimeout(() => setShowSettings(false), 900);
+    } catch (err) {
+      setKeyStatus(err instanceof Error ? err.message : 'Could not save the key.');
+    } finally {
+      setBusy(false);
     }
   }, [apiKeyInput, aiProvider, aiModel]);
 
-  const clearApiKey = useCallback(() => {
-    localStorage.removeItem('osiris-ai-key');
-    localStorage.removeItem('osiris-ai-provider');
-    localStorage.removeItem('osiris-ai-model');
-    setApiKeyInput('');
-    setAiModel('');
-    setKeySaved(false);
-  }, []);
+  const clearApiKey = useCallback(async () => {
+    setBusy(true);
+    setKeyStatus('');
+    try {
+      const res = await fetch(`${AI_KEY_ENDPOINT}?provider=${encodeURIComponent(aiProvider)}`, {
+        method: 'DELETE',
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+      setProviderStatus(json.providers as ProviderKeyStatus[]);
+      setApiKeyInput('');
+      setAiModel('');
+      setKeyStatus('Key removed from the server.');
+    } catch (err) {
+      setKeyStatus(err instanceof Error ? err.message : 'Could not remove the key.');
+    } finally {
+      setBusy(false);
+    }
+  }, [aiProvider]);
 
   const clearMessages = useCallback(() => {
     setMessages([]);
@@ -535,7 +587,13 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
                         {(['openrouter', 'anthropic', 'openai', 'gemini'] as const).map((p) => (
                           <button
                             key={p}
-                            onClick={() => { setAiProvider(p); setKeySaved(false); }}
+                            onClick={() => {
+                              setAiProvider(p);
+                              const st = providerStatus.find((s) => s.provider === p);
+                              setAiModel(st?.model || '');
+                              setApiKeyInput('');
+                              setKeyStatus('');
+                            }}
                             className="px-2 py-1.5 rounded text-[9px] font-mono tracking-wide transition-all"
                             style={{
                               background: aiProvider === p ? 'rgba(217, 119, 87, 0.15)' : 'rgba(255, 255, 255, 0.03)',
@@ -548,12 +606,14 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
                         ))}
                       </div>
                       <div>
-                        <label className="block text-[8px] text-[var(--text-muted)] mb-1 uppercase tracking-wider">API Key</label>
+                        <label className="block text-[8px] text-[var(--text-muted)] mb-1 uppercase tracking-wider">
+                          API Key {keySaved && keyLast4 && <span className="text-[var(--alert-green)]">· saved ····{keyLast4}</span>}
+                        </label>
                         <input
                           type="password"
                           value={apiKeyInput}
-                          onChange={(e) => { setApiKeyInput(e.target.value); setKeySaved(false); }}
-                          placeholder={aiProvider === 'openrouter' ? 'sk-or-...' : aiProvider === 'anthropic' ? 'sk-ant-...' : aiProvider === 'openai' ? 'sk-...' : 'AIza...'}
+                          onChange={(e) => { setApiKeyInput(e.target.value); setKeyStatus(''); }}
+                          placeholder={keySaved ? 'Key saved on server; enter a new key to replace it' : aiProvider === 'openrouter' ? 'sk-or-...' : aiProvider === 'anthropic' ? 'sk-ant-...' : aiProvider === 'openai' ? 'sk-...' : 'AIza...'}
                           className="w-full bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-lg px-3 py-2 text-[11px] font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--gold-dim)] transition-colors"
                         />
                       </div>
@@ -562,28 +622,34 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
                         <input
                           type="text"
                           value={aiModel}
-                          onChange={(e) => { setAiModel(e.target.value); setKeySaved(false); }}
+                          onChange={(e) => { setAiModel(e.target.value); setKeyStatus(''); }}
                           placeholder={aiProvider === 'openrouter' ? 'google/gemini-2.0-flash-001' : aiProvider === 'anthropic' ? 'claude-sonnet-4-20250514' : aiProvider === 'openai' ? 'gpt-4o' : 'gemini-2.0-flash'}
                           className="w-full bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] rounded-lg px-3 py-2 text-[11px] font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--gold-dim)] transition-colors"
                         />
                       </div>
+                      {keyStatus && (
+                        <div className="rounded border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] px-2 py-1.5 text-[8px] font-mono text-[var(--text-secondary)] leading-relaxed">
+                          {keyStatus}
+                        </div>
+                      )}
                       <div className="flex gap-2">
                         <button
                           onClick={saveApiKey}
-                          disabled={!apiKeyInput.trim()}
+                          disabled={!apiKeyInput.trim() || busy}
                           className="flex-1 px-3 py-1.5 rounded-lg text-[9px] font-mono tracking-wider transition-all disabled:opacity-30"
                           style={{
-                            background: keySaved ? 'rgba(0, 230, 118, 0.15)' : 'rgba(217, 119, 87, 0.1)',
-                            border: `1px solid ${keySaved ? 'rgba(0, 230, 118, 0.3)' : 'rgba(217, 119, 87, 0.2)'}`,
-                            color: keySaved ? 'var(--alert-green)' : 'var(--gold-primary)',
+                            background: keySaved && !apiKeyInput.trim() ? 'rgba(0, 230, 118, 0.15)' : 'rgba(217, 119, 87, 0.1)',
+                            border: `1px solid ${keySaved && !apiKeyInput.trim() ? 'rgba(0, 230, 118, 0.3)' : 'rgba(217, 119, 87, 0.2)'}`,
+                            color: keySaved && !apiKeyInput.trim() ? 'var(--alert-green)' : 'var(--gold-primary)',
                           }}
                         >
-                          {keySaved ? '✓ SAVED' : 'SAVE CONFIG'}
+                          {busy ? 'WORKING...' : keySaved && !apiKeyInput.trim() ? 'SAVED' : 'SAVE TO SERVER'}
                         </button>
                         {keySaved && (
                           <button
                             onClick={clearApiKey}
-                            className="px-2 rounded-lg text-[9px] font-mono tracking-wider transition-all hover:bg-red-500/10"
+                            disabled={busy}
+                            className="px-2 rounded-lg text-[9px] font-mono tracking-wider transition-all hover:bg-red-500/10 disabled:opacity-30"
                             style={{
                               border: '1px solid rgba(255, 61, 61, 0.2)',
                               color: 'var(--alert-red)',
@@ -594,7 +660,7 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
                         )}
                       </div>
                       <p className="text-[8px] font-mono text-[var(--text-muted)] leading-relaxed">
-                        Stored locally. Get keys at{' '}
+                        Saved server-side to <span className="text-[var(--text-secondary)]">.env.local</span> — the key never touches browser storage. Local access only. Get keys at{' '}
                         <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" className="text-[var(--cyan-primary)] hover:underline">openrouter.ai</a>
                         {aiProvider === 'anthropic' && <> · <a href="https://console.anthropic.com" target="_blank" rel="noopener noreferrer" className="text-[var(--cyan-primary)] hover:underline">console.anthropic.com</a></>}
                         {aiProvider === 'openai' && <> · <a href="https://platform.openai.com" target="_blank" rel="noopener noreferrer" className="text-[var(--cyan-primary)] hover:underline">platform.openai.com</a></>}
@@ -866,7 +932,7 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
                 {/* Footer */}
                 <div className="flex items-center justify-between mt-1.5 px-1">
                   <span className="text-[7px] font-mono text-[var(--text-muted)] tracking-wider">
-                    {keySaved ? '🔑 CUSTOM KEY' : '🔧 SERVER KEY'} • {messages.filter((m) => m.role === 'user').length} QUERIES
+                    {keySaved ? `SERVER KEY ····${keyLast4}` : 'NO KEY SET'} • {messages.filter((m) => m.role === 'user').length} QUERIES
                   </span>
                   <span className="text-[7px] font-mono text-[var(--text-muted)] tracking-wider">
                     FEEDS: {(data.earthquakes?.length || 0) + (data.news?.length || 0) + (data.gdelt?.length || 0)} ITEMS

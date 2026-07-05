@@ -19,6 +19,7 @@ import { fetchSwitzerlandCameras } from './switzerland';
 import { fetchFinlandCameras } from './finland';
 import { fetchHongKongCameras } from './hongkong';
 import { fetchUtahCameras } from './utah';
+import { fetchAsfinagCameras } from './asfinag';
 
 /**
  * OSIRIS — Worldwide CCTV Camera API v2
@@ -45,7 +46,7 @@ async function fetchTfLCameras(): Promise<any[]> {
         source: 'TfL',
       };
     }).filter((c: any) => c.lat && c.lng);
-  } catch (e) { return []; }
+  } catch { return []; }
 }
 
 // ── US-WEST: WSDOT Washington State (~500) ──
@@ -59,7 +60,7 @@ async function fetchWSDOTCameras(): Promise<any[]> {
       name: cam.Title || 'WSDOT Camera', city: 'Washington', country: 'US',
       feed_url: cam.ImageURL || '', source: 'WSDOT',
     })).filter((c: any) => c.lat && c.lng && c.feed_url);
-  } catch (e) { return []; }
+  } catch { return []; }
 }
 
 // ── US-WEST: Caltrans California Districts ──
@@ -100,7 +101,7 @@ async function fetchCanadaCameras(): Promise<any[]> {
         });
       }
     }
-  } catch (e) { /* silent */ }
+  } catch { /* silent */ }
 
   // Quebec 511 (Comprehensive - covers Montreal, Quebec City, highways)
   try {
@@ -121,7 +122,7 @@ async function fetchCanadaCameras(): Promise<any[]> {
         });
       }
     }
-  } catch (e) { /* silent */ }
+  } catch { /* silent */ }
 
   // Ontario 511 (MTO Highway Cameras)
   try {
@@ -137,7 +138,7 @@ async function fetchCanadaCameras(): Promise<any[]> {
         });
       }
     }
-  } catch (e) { /* silent */ }
+  } catch { /* silent */ }
 
   // Ville de Montréal municipal cameras
   try {
@@ -152,7 +153,7 @@ async function fetchCanadaCameras(): Promise<any[]> {
         });
       }
     }
-  } catch (e) { /* silent */ }
+  } catch { /* silent */ }
 
   // Curated Toronto cameras (fallback if 511ON fails)
   const curated = [
@@ -176,7 +177,7 @@ async function fetchCanadaCameras(): Promise<any[]> {
         });
       }
     }
-  } catch (e) { /* silent */ }
+  } catch { /* silent */ }
 
 
   // Toronto Open Data Municipal Traffic Cameras
@@ -196,7 +197,7 @@ async function fetchCanadaCameras(): Promise<any[]> {
         });
       }
     }
-  } catch (e) { /* silent */ }
+  } catch { /* silent */ }
 
   // British Columbia HighwayCams (Live JSON API)
   try {
@@ -213,7 +214,7 @@ async function fetchCanadaCameras(): Promise<any[]> {
         });
       }
     }
-  } catch (e) { /* silent */ }
+  } catch { /* silent */ }
 
   return cams.filter((c: any) => c.lat && c.lng);
 }
@@ -235,7 +236,7 @@ async function fetchUSCentralCameras(): Promise<any[]> {
         });
       }
     }
-  } catch (e) { /* silent */ }
+  } catch { /* silent */ }
 
   return cams.filter((c: any) => c.lat && c.lng);
 }
@@ -291,7 +292,7 @@ async function fetchUSEastCameras(): Promise<any[]> {
         });
       }
     }
-  } catch (e) { /* silent */ }
+  } catch { /* silent */ }
 
 
   return cams.filter((c: any) => c.lat && c.lng);
@@ -315,7 +316,7 @@ async function fetchEuropeCameras(): Promise<any[]> {
         });
       }
     }
-  } catch (e) { /* silent */ }
+  } catch { /* silent */ }
 
   cams.push(...await fetchAsfinagCameras());
 
@@ -346,7 +347,7 @@ async function fetchAsiaCameras(): Promise<any[]> {
         });
       }
     }
-  } catch (e) { /* silent */ }
+  } catch { /* silent */ }
 
   return cams;
 }
@@ -427,7 +428,7 @@ const REGION_FETCHERS: Record<string, () => Promise<any[]>> = {
 };
 
 // Determine which regions to fetch based on viewport bounds
-function getRegionsForBounds(lat: number, lng: number, radius: number): string[] {
+function getRegionsForBounds(lat: number, lng: number): string[] {
   const regions: string[] = [];
   // UK
   if (lat > 49 && lat < 61 && lng > -8 && lng < 2) regions.push('uk');
@@ -501,7 +502,7 @@ export async function GET(request: Request) {
     const region = searchParams.get('region');
     const lat = parseFloat(searchParams.get('lat') || '0');
     const lng = parseFloat(searchParams.get('lng') || '0');
-    const radius = parseFloat(searchParams.get('radius') || '10');
+    // radius query param reserved for future proximity filtering
 
     let regionsToFetch: string[];
 
@@ -510,7 +511,7 @@ export async function GET(request: Request) {
     } else if (region) {
       regionsToFetch = region.split(',').filter(r => r in REGION_FETCHERS);
     } else if (lat !== 0 || lng !== 0) {
-      regionsToFetch = getRegionsForBounds(lat, lng, radius);
+      regionsToFetch = getRegionsForBounds(lat, lng);
     } else {
       // Default: load all regions for global coverage
       regionsToFetch = Object.keys(REGION_FETCHERS);

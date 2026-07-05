@@ -1,5 +1,3 @@
-import { NextResponse } from 'next/server';
-
 /**
  * ╔══════════════════════════════════════════════════════════════════╗
  * ║  POLYBOLOS SDK — SSE Stream Endpoint                            ║
