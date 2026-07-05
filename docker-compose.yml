@@ -1,10 +1,9 @@
 name: osiris
 services:
   osiris:
-    # Pulls the prebuilt image from GitHub Container Registry. The `build:`
-    # block is kept as a fallback: `docker compose up -d` uses the registry
-    # image if present/pullable, otherwise builds locally from the Dockerfile.
-    # Run `docker compose pull` to fetch the latest published image.
+    # Builds the image locally from the Dockerfile in this repo. This fork
+    # does not publish a prebuilt registry image — build here or via
+    # `docker build -t osiris .` to pick up local code changes.
     build:
       context: .
       dockerfile: Dockerfile
@@ -83,8 +82,8 @@ x-casaos:
     - amd64
     - arm64
   main: osiris
-  author: simplifaisoul
-  developer: simplifaisoul
+  author: toshon-jennings (fork of simplifaisoul/osiris, MIT)
+  developer: toshon-jennings
   category: Network
   description:
     en_us: >-

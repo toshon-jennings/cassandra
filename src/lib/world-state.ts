@@ -64,6 +64,8 @@ const FEEDS: Feed[] = [
   { path: '/api/unemployment', source: 'wb-unemployment', category: 'economy' },
   { path: '/api/gdp-growth', source: 'wb-gdp', category: 'economy' },
   { path: '/api/poverty', source: 'wb-poverty', category: 'economy' },
+  { path: '/api/internet-outages', source: 'ioda', category: 'connectivity' },
+  { path: '/api/maritime', source: 'maritime-ais', category: 'maritime' },
   { path: '/api/events?since=24h&limit=200', source: 'event-log', category: 'event-log' },
 ];
 
@@ -148,6 +150,7 @@ async function fetchFeed(origin: string, feed: Feed): Promise<{ events: WorldEve
 function normalizeFeed(data: any, feed: Feed): WorldEvent[] {
   if (feed.source === 'markets' || feed.source === 'crypto') return marketEvents(data, feed.source);
   if (feed.source === 'frontlines') return frontlineEvents(data);
+  if (feed.source === 'maritime-ais') return maritimeEvents(data);
   if (feed.source === 'event-log') return eventLogEvents(data);
   if (typeof data?.summary === 'string' && data.summary && Array.isArray(data?.features)) {
     return [
@@ -236,6 +239,32 @@ function frontlineEvents(data: any): WorldEvent[] {
     lng: 31.2,
     url: 'https://deepstatemap.live/',
     salience: 0.9,
+    ts: Date.now(),
+  }];
+}
+
+function maritimeEvents(data: any): WorldEvent[] {
+  const shipCount = Array.isArray(data?.ships) ? data.ships.length : 0;
+  if (!shipCount) return []; // AIS_API_KEY not configured or stream not yet connected
+  const hotChokepoints = (data?.chokepoints || [])
+    .filter((c: any) => c.risk === 'CRITICAL' || c.risk === 'HIGH')
+    .map((c: any) => `${c.name} (${c.risk})`);
+  const congestedPorts = (data?.ports || [])
+    .filter((p: any) => p.congestion === 'SEVERE' || p.congestion === 'CONGESTED')
+    .map((p: any) => `${p.name} (${p.congestion})`);
+  const parts = [`${shipCount.toLocaleString()} live AIS vessels tracked`];
+  if (hotChokepoints.length) parts.push(`chokepoints: ${hotChokepoints.slice(0, 4).join(', ')}`);
+  if (congestedPorts.length) parts.push(`congested ports: ${congestedPorts.slice(0, 4).join(', ')}`);
+  return [{
+    id: stableId('maritime-ais', 'live-vessel-traffic', null, null),
+    title: `Maritime traffic: ${shipCount.toLocaleString()} live vessels`,
+    summary: parts.join('; '),
+    category: 'maritime',
+    source: 'maritime-ais',
+    lat: null,
+    lng: null,
+    url: '',
+    salience: hotChokepoints.length ? 0.75 : 0.4,
     ts: Date.now(),
   }];
 }

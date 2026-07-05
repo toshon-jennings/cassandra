@@ -4,8 +4,6 @@
 
 ### Open Source Intelligence & Reconnaissance Integrated System
 
-[![Live Demo](https://img.shields.io/badge/osirisai.live-00E5FF?style=for-the-badge&logo=vercel&logoColor=white)](https://osirislive.app)
-[![Support OSIRIS](https://img.shields.io/badge/Support_Project-Patreon-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/posts/159077425)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://typescriptlang.org)
 [![MapLibre](https://img.shields.io/badge/MapLibre_GL-GPU_Rendered-396CB2?style=for-the-badge)](https://maplibre.org)
@@ -13,7 +11,7 @@
 
 **A real-time global intelligence dashboard that aggregates live flight tracking, CCTV networks, earthquake monitoring, conflict zone mapping, and 24/7 news feeds into a single GPU-accelerated interface.**
 
-[Live Demo](https://osirisai.live) · [Report Bug](https://github.com/simplifaisoul/osiris/issues) · [Request Feature](https://github.com/simplifaisoul/osiris/issues) · [Join Discord](https://discord.gg/umBykEpb98)
+Originally forked from [simplifaisoul/osiris](https://github.com/simplifaisoul/osiris) (MIT) and now developed independently — see [Origin & Attribution](#origin--attribution) below. Not affiliated with the upstream project's live demo, Patreon, or Discord.
 
 </div>
 
@@ -40,6 +38,9 @@ Osiris is a production-grade OSINT platform that provides situational awareness 
 | **Crypto** | BTC + ETH Wallet Tracing, OFAC SDN Match | blockstream.info, Blockscout, OpenSanctions |
 | **Sanctions** | Person / Org / Vessel SDN Search | OpenSanctions (US OFAC SDN mirror) |
 | **Telegram OSINT** | Geoparsed Posts from Public Channels | `t.me/s/<channel>` web preview |
+| **Connectivity** | Internet Outage Detection (country-level) | [IODA](https://ioda.live) (CAIDA / Georgia Tech Research Corporation) |
+
+> **IODA data note:** IODA's data is licensed by CAIDA/Georgia Tech Research Corporation for academic research and education purposes; other use requires permission from their respective technology-licensing offices. Used here as a personal, non-commercial signal only. See [`ioda-api`'s LICENSE](https://github.com/InetIntel/ioda-api/blob/master/LICENSE) for the full terms.
 
 ---
 
@@ -132,7 +133,7 @@ Osiris is a production-grade OSINT platform that provides situational awareness 
 ## Quick Start
 
 ```bash
-git clone https://github.com/simplifaisoul/osiris.git
+git clone https://github.com/toshon-jennings/osiris.git
 cd osiris
 npm install
 npm run dev
@@ -143,7 +144,7 @@ Open [http://localhost:3000](http://localhost:3000)
 ### Docker / Self-Hosting
 
 ```bash
-git clone https://github.com/simplifaisoul/osiris.git
+git clone https://github.com/toshon-jennings/osiris.git
 cd osiris
 cp .env.template .env     # optional — configure keys / port
 docker compose up -d
@@ -155,12 +156,10 @@ carries CasaOS app metadata (`x-casaos:`) for one-click install on
 [CasaOS](https://casaos.io). See **[DOCKER.md](DOCKER.md)** for the full Docker,
 CasaOS and API-key guide.
 
-**Prebuilt image (GHCR)** — skip the build and pull it directly:
-
-```bash
-docker pull ghcr.io/aiacos/osiris:latest
-docker run -d -p 3000:3000 --env-file .env ghcr.io/aiacos/osiris:latest
-```
+> This fork doesn't publish a prebuilt image — build from source above. (The
+> upstream [simplifaisoul/osiris](https://github.com/simplifaisoul/osiris)
+> publishes one at `ghcr.io/aiacos/osiris`, but that's upstream's code, not
+> this fork's.)
 
 **Custom port** — the container always listens on `3000`; set `OSIRIS_PORT` in
 `.env` to change the published host port (e.g. `OSIRIS_PORT=3005`) without
@@ -226,20 +225,12 @@ MIT — see [LICENSE](LICENSE) for details.
 
 ---
 
-<div align="center">
+## Origin & Attribution
 
-**🛠️ SUPPORT THE OSIRIS PROJECT**
-The OSIRIS Global Intelligence Grid is entirely open-source, but running the backend scanners and data firehoses isn't cheap.
+This project began as a fork of [simplifaisoul/osiris](https://github.com/simplifaisoul/osiris), released under the MIT License. Full credit to the original author for the initial dashboard, RECON toolkit, and data-layer architecture.
 
-If you want to help keep the servers alive, and support us to get access to better tools  unlock the **Special OSIRIS Console**, Currently Just a Cool UI. a you can officially support the project here : 
+Since forking, this repository has diverged with its own feature set (an AI forecasting/oracle layer, server-side API key management, additional world-indicator data sources, and more) and is maintained independently. It is **not affiliated with, endorsed by, or supported through** the upstream project's live demo, Patreon, or Discord — please don't direct support requests or donations for this fork to those channels.
 
-🔗 [Support OSIRIS on Patreon](https://www.patreon.com/posts/159077425)
-
-*Supporters receive the `🔴 RedTeam Console` role and access to encrypted developer comms.*
-
-
-**Built by [simplifaisoul](https://github.com/simplifaisoul)**
-
-[Join our Discord to be a part of this movement!](https://discord.gg/umBykEpb98)
+If you're looking for the original project, its live demo, or its community, visit [github.com/simplifaisoul/osiris](https://github.com/simplifaisoul/osiris).
 
 </div>

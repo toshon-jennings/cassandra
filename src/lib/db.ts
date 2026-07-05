@@ -85,6 +85,24 @@ CREATE TABLE IF NOT EXISTS oracle_runs (
   error       TEXT
 );
 CREATE INDEX IF NOT EXISTS oracle_runs_ts_idx ON oracle_runs (ts DESC);
+
+CREATE TABLE IF NOT EXISTS prediction_scores (
+  row_id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  prediction_id   TEXT NOT NULL,
+  run_id          TEXT NOT NULL,
+  ts              TEXT NOT NULL DEFAULT (datetime('now')),  -- when the prediction was made
+  horizon         TEXT NOT NULL,
+  statement       TEXT NOT NULL,
+  persona         TEXT NOT NULL,                            -- 'oracle' (consensus/base) or a swarm persona name
+  probability     REAL NOT NULL,
+  resolved        INTEGER NOT NULL DEFAULT 0,                -- 0/1
+  outcome         INTEGER,                                   -- 0/1 once resolved, else NULL
+  resolved_at     TEXT,
+  resolution_note TEXT,
+  UNIQUE (prediction_id, persona)
+);
+CREATE INDEX IF NOT EXISTS prediction_scores_persona_idx ON prediction_scores (persona, resolved);
+CREATE INDEX IF NOT EXISTS prediction_scores_ts_idx ON prediction_scores (ts);
 `;
 
 let migrated = false;
