@@ -2,7 +2,7 @@
 import { NextResponse } from 'next/server';
 
 /**
- * OSIRIS — Satellite Tracking API
+ * CASSANDRA — Satellite Tracking API
  * Fetches TLE data from multiple sources with fallbacks
  * Computes real-time positions using simplified SGP4
  */
@@ -231,7 +231,7 @@ async function fetchCelesTrakGroup(url: string): Promise<{ name: string; line1: 
     const res = await fetch(url, {
       signal: AbortSignal.timeout(30000),
       cache: 'no-store',
-      headers: { 'User-Agent': 'OSIRIS/4.2 (satellite-tracker)' },
+      headers: { 'User-Agent': 'CASSANDRA/4.2 (satellite-tracker)' },
     });
     if (!res.ok) return [];
     const text = await res.text();

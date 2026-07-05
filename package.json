@@ -1,6 +1,6 @@
 {
-  "name": "osiris",
-  "version": "0.3.0",
+  "name": "cassandra",
+  "version": "0.3.1",
   "private": true,
   "scripts": {
     "dev": "next dev -p 4000",

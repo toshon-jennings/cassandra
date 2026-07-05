@@ -264,7 +264,7 @@ async function deliver(url: string | undefined, wl: any, ev: StoredEvent): Promi
   const link = (ev.payload as any)?.link || (ev.payload as any)?.url;
   try {
     await postWebhook(url, {
-      title: `OSIRIS · ${wl.name}`,
+      title: `CASSANDRA · ${wl.name}`,
       message: `${ev.severity ?? ''} ${ev.layer}: ${ev.title ?? '(no title)'}`.trim(),
       priority: NTFY_PRIORITY[(ev.severity ?? 'LOW').toUpperCase()] ?? 'default',
       tags: 'rotating_light',
@@ -365,7 +365,7 @@ async function deliverBriefing(date: string, provider: string, markdown: string)
   if (BRIEFING_WEBHOOK) {
     try {
       await postWebhook(BRIEFING_WEBHOOK, {
-        title: `OSIRIS Briefing · ${date}`,
+        title: `CASSANDRA Briefing · ${date}`,
         message: markdown,
         priority: 'low',
         tags: 'newspaper',

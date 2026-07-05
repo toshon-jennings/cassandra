@@ -219,7 +219,7 @@ async function predict(request: NextRequest) {
     run.event_count = snapshot.event_count;
     run.world = snapshot.world;
     const text = await complete([
-      { role: 'system', content: 'You are OSIRIS Oracle, a local forecasting analyst. Use only the supplied live OSINT snapshot. Output strictly JSON.' },
+      { role: 'system', content: 'You are CASSANDRA Oracle, a local forecasting analyst. Use only the supplied live OSINT snapshot. Output strictly JSON.' },
       { role: 'user', content: predictionPrompt(snapshot.world) },
     ], 1800);
     let parsed: OraclePrediction[];
@@ -267,7 +267,7 @@ async function chat(request: NextRequest) {
   const answer = await complete([
     {
       role: 'system',
-      content: 'You are OSIRIS Oracle. Answer concisely using only the supplied live world snapshot and current forecasts. State uncertainty when data is thin.',
+      content: 'You are CASSANDRA Oracle. Answer concisely using only the supplied live world snapshot and current forecasts. State uncertainty when data is thin.',
     },
     {
       role: 'user',
@@ -279,7 +279,7 @@ async function chat(request: NextRequest) {
 
 function predictionPrompt(world: WorldBrief) {
   const cfg = config();
-  return `=== LIVE OSIRIS WORLD SNAPSHOT (${world.event_count} signals) ===
+  return `=== LIVE CASSANDRA WORLD SNAPSHOT (${world.event_count} signals) ===
 ${world.text}
 
 Give ${cfg.predictions_per_horizon} concrete predictions for each horizon: 24h, week, month, year.
@@ -343,7 +343,7 @@ async function runSwarmDeliberation(predictions: OraclePrediction[], world: Worl
     PERSONAS.map(async (persona) => {
       const text = await complete(
         [
-          { role: 'system', content: `You are one voice in OSIRIS Oracle's council of specialist forecasters. Stay strictly within your assigned lens. Output strictly JSON.` },
+          { role: 'system', content: `You are one voice in CASSANDRA Oracle's council of specialist forecasters. Stay strictly within your assigned lens. Output strictly JSON.` },
           { role: 'user', content: swarmPersonaPrompt(persona, predictions, world) },
         ],
         800,
@@ -435,7 +435,7 @@ function fallbackPredictions(world: WorldBrief): OraclePrediction[] {
         statement: `${seed} remains a priority watch item over ${labels[horizon]}.`,
         horizon,
         probability: horizon === '24h' ? 0.58 : horizon === 'week' ? 0.55 : 0.5,
-        reasoning: 'Fallback generated from a diversified set of high-salience live OSIRIS signals because the local model did not return parseable JSON.',
+        reasoning: 'Fallback generated from a diversified set of high-salience live CASSANDRA signals because the local model did not return parseable JSON.',
         location: '',
         lat: null,
         lng: null,
