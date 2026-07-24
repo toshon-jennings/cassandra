@@ -42,6 +42,11 @@ function computeSolarTerminator(): [number, number][] {
 
 const EMPTY_FC = { type: 'FeatureCollection' as const, features: [] };
 
+// At globe-scale zooms a pitched camera pushes the globe's silhouette toward
+// the bottom of the viewport; keeping pitch at 0 keeps the ball vertically
+// centered. Below this zoom, pitch is flattened automatically.
+const GLOBE_FLAT_PITCH_MAX_ZOOM = 3;
+
 function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightClick, onViewStateChange, flyToLocation, projection = 'globe', mapStyle = 'dark', sweepData, scanTargets = [], demoMode = false, theme = 'core' }: OsirisMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -157,7 +162,7 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
 
     map.on('load', () => {
       mapRef.current = map;
-      
+
       // Theme colors
       const isGhost = theme === 'ghost';
       const phantomPurple = '#D97757';
@@ -180,7 +185,7 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       createDot(map, 'dot-fire', isGhost ? phantomPurple : '#E65100', 10);
       createDot(map, 'dot-cctv', cameraColor, 10);
 
-      const sources = ['flights','military','jets','private-fl','satellites','earthquakes','gdelt','gps-jamming','day-night','cctv','fires','weather','infrastructure','maritime','maritime-choke','maritime-ships','live-news','sigint-news','conflict-zones', 'war-alerts-targets', 'war-alerts-lines', 'balloons', 'radiation', 'ip-sweep-devices', 'ip-sweep-pulse', 'ip-sweep-connections', 'scan-targets', 'sdk-entities', 'sdk-links', 'malware-nodes', 'network-mesh'];
+      const sources = ['flights','military','jets','private-fl','satellites','earthquakes','gdelt','gps-jamming','day-night','cctv','fires','weather','infrastructure','maritime','maritime-choke','maritime-ships','live-news','sigint-news','conflict-zones', 'war-alerts-targets', 'war-alerts-lines', 'balloons', 'radiation', 'ip-sweep-devices', 'ip-sweep-pulse', 'ip-sweep-connections', 'scan-targets', 'sdk-entities', 'sdk-links', 'malware-nodes', 'ransomware-nodes', 'network-mesh'];
       sources.forEach(s => map.addSource(s, { type: 'geojson', data: EMPTY_FC }));
 
       // Warning icon generator (parameterized — eliminates 3x copy-paste)
@@ -276,6 +281,22 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         'text-field': ['get','malware'], 'text-size': 8, 'text-font': ['JetBrains Mono Bold', 'Open Sans Bold'],
         'text-offset': [0, 1.5], 'text-max-width': 10, 'text-allow-overlap': false,
       }, paint: { 'text-color': '#D32F2F', 'text-halo-color': '#111', 'text-halo-width': 1.5, 'text-opacity': 0.85 }});
+
+      // ══ SDK — Ransomware Feed (ransomware.live) — violet threat ══
+      map.addLayer({ id: 'ransomware-glow', type: 'circle', source: 'ransomware-nodes', paint: {
+        'circle-radius': ['interpolate',['linear'],['zoom'], 1,6, 5,12, 10,20],
+        'circle-color': '#8B5CF6', 'circle-opacity': 0.06, 'circle-blur': 0.5,
+      }});
+      map.addLayer({ id: 'ransomware-dots', type: 'circle', source: 'ransomware-nodes', paint: {
+        'circle-radius': ['interpolate',['linear'],['zoom'], 1,2, 5,4, 10,6],
+        'circle-color': '#8B5CF6',
+        'circle-opacity': 0.9,
+        'circle-stroke-width': 1, 'circle-stroke-color': '#000000', 'circle-stroke-opacity': 0.8,
+      }});
+      map.addLayer({ id: 'ransomware-label', type: 'symbol', source: 'ransomware-nodes', minzoom: 5, layout: {
+        'text-field': ['get','group'], 'text-size': 8, 'text-font': ['JetBrains Mono Bold', 'Open Sans Bold'],
+        'text-offset': [0, 1.5], 'text-max-width': 10, 'text-allow-overlap': false,
+      }, paint: { 'text-color': '#8B5CF6', 'text-halo-color': '#111', 'text-halo-width': 1.5, 'text-opacity': 0.85 }});
 
       // ── NETWORK INTEL MESH (SDK STYLE) ──
       map.addLayer({ id: 'network-mesh-atmo', type: 'line', source: 'network-mesh', paint: {
@@ -574,6 +595,14 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     });
     map.on('contextmenu', e => { e.preventDefault(); onRightClick?.({ lat: e.lngLat.lat, lng: e.lngLat.lng }); });
     map.on('moveend', () => { const c = map.getCenter(); onViewStateChange?.({ zoom: map.getZoom(), latitude: c.lat }); });
+    // Flatten leftover pitch (3D terrain, sweeps, drag-tilt) once the user
+    // zooms out to globe scale, so the globe sits centered in the viewport
+    map.on('zoomend', () => {
+      const proj = (map as any).getProjection?.();
+      if (proj?.type === 'globe' && map.getZoom() <= GLOBE_FLAT_PITCH_MAX_ZOOM && map.getPitch() > 0) {
+        map.easeTo({ pitch: 0, duration: 600 });
+      }
+    });
 
     // ── POPUP HELPER ──
     const popup = (coords: any, html: string) => {
@@ -717,6 +746,28 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       </div>`);
     });
 
+    // ── Ransomware Feed (ransomware.live) ──
+    map.on('click', 'ransomware-dots', e => {
+      if (!e.features?.length) return;
+      const p = e.features[0].properties as any;
+      const coords = (e.features[0].geometry as any).coordinates;
+      const discovered = p.discovered ? new Date(p.discovered).toLocaleDateString() : 'Unknown date';
+
+      popup(coords, `<div style="${pStyle}border:1px solid rgba(139,92,246,0.4);box-shadow:inset 0 0 12px rgba(139,92,246,0.1);">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(139,92,246,0.3);padding-bottom:6px;margin-bottom:8px;">
+          <div style="color:#8B5CF6;font-size:12px;font-weight:700;letter-spacing:0.1em;text-shadow:0 0 4px rgba(139,92,246,0.5);">[ RANSOMWARE CLAIM ]</div>
+          <div style="color:#5C5A54;font-size:9px;">${htmlEsc(p.country || 'UNKNOWN')}</div>
+        </div>
+        <div style="color:#E8E6E0;font-size:11px;font-weight:bold;margin-bottom:10px;">${htmlEsc(p.victim || 'Unnamed organization')}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:9px;margin-bottom:12px;background:rgba(0,0,0,0.3);padding:6px;border-radius:4px;">
+          <div><span style="color:#5C5A54;">GROUP</span><br/><span style="color:#8B5CF6;">${htmlEsc(p.group)}</span></div>
+          <div><span style="color:#5C5A54;">SECTOR</span><br/><span style="color:#E8E6E0;">${htmlEsc(p.sector)}</span></div>
+          <div><span style="color:#5C5A54;">DISCOVERED</span><br/><span style="color:#E8E6E0;">${htmlEsc(discovered)}</span></div>
+        </div>
+        <a href="https://www.ransomware.live/group/${encodeURIComponent(p.group)}" target="_blank" style="${linkStyle}flex:1;text-align:center;color:#8B5CF6;border:1px solid rgba(139,92,246,0.4);background:rgba(139,92,246,0.1);display:inline-block;width:100%;box-sizing:border-box;">GROUP INTEL ↗</a>
+      </div>`);
+    });
+
 
     // ── GDELT Conflicts (with source article) ──
     map.on('click', 'gdelt-dots', e => {
@@ -797,7 +848,7 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     });
 
     // ── Generic hover for clickables ──
-    ['conflict-icons','cctv-dots','eq-circles','sat-dots','fires-heat','gdelt-dots','weather-dots','infra-dots','maritime-dots','choke-dots','news-dots','sigint-news-dots','balloon-dots','rad-dots','ship-dots','sweep-device-dots','scan-targets-dots','sdk-sea','sdk-sea-glow','sdk-sea-atmo','sdk-air','sdk-air-glow','sdk-air-atmo','sdk-intel','sdk-intel-glow','sdk-intel-atmo','malware-dots'].forEach(layer => {
+    ['conflict-icons','cctv-dots','eq-circles','sat-dots','fires-heat','gdelt-dots','weather-dots','infra-dots','maritime-dots','choke-dots','news-dots','sigint-news-dots','balloon-dots','rad-dots','ship-dots','sweep-device-dots','scan-targets-dots','sdk-sea','sdk-sea-glow','sdk-sea-atmo','sdk-air','sdk-air-glow','sdk-air-atmo','sdk-intel','sdk-intel-glow','sdk-intel-atmo','malware-dots','ransomware-dots'].forEach(layer => {
       map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; });
     });
@@ -1019,7 +1070,16 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       });
     });
 
-    return () => { map.remove(); mapRef.current = null; };
+    const resizeObserver = new ResizeObserver(() => {
+      map.resize();
+    });
+    if (containerRef.current) resizeObserver.observe(containerRef.current);
+
+    return () => { 
+      resizeObserver.disconnect();
+      map.remove(); 
+      mapRef.current = null; 
+    };
   }, []);
 
   // Day/Night
@@ -1158,6 +1218,12 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     if (!mapReady) return;
     setGeo('malware-nodes', activeLayers.malware && data.malware_threats ? data.malware_threats.map((t: any) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [t.lng, t.lat] }, properties: { ip: t.ip, malware: t.malware, status: t.status, threat_type: t.threat_type, country: t.country } })) : []);
   }, [mapReady, data.malware_threats, activeLayers.malware, setGeo]);
+
+  // Ransomware Feed
+  useEffect(() => {
+    if (!mapReady) return;
+    setGeo('ransomware-nodes', activeLayers.sdk_ransomware && data.ransomware_threats ? data.ransomware_threats.map((t: any) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [t.lng, t.lat] }, properties: { victim: t.victim, group: t.group, sector: t.sector, country: t.country, discovered: t.discovered } })) : []);
+  }, [mapReady, data.ransomware_threats, activeLayers.sdk_ransomware, setGeo]);
 
   // Network Mesh Generation (Nearest Neighbor Lattice)
   useEffect(() => {
@@ -1355,6 +1421,7 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     setVis(['gdelt-dots'], activeLayers.global_incidents);
 
     setVis(['malware-glow','malware-dots','malware-label'], activeLayers.malware);
+    setVis(['ransomware-glow','ransomware-dots','ransomware-label'], activeLayers.sdk_ransomware);
     setVis(['network-mesh-atmo', 'network-mesh-glow', 'network-mesh-core'], activeLayers.internet_outages || activeLayers.malware);
     setVis(['jam-fill','jam-label'], activeLayers.gps_jamming);
     setVis(['day-night-fill'], activeLayers.day_night);
@@ -1481,7 +1548,7 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     try {
       (map as any).setProjection({ type: projection });
       if (projection === 'globe') {
-        map.easeTo({ pitch: 20, duration: 1200 });
+        map.easeTo({ pitch: 0, duration: 1200 });
         try {
           (map as any).setSky({
             'sky-color': '#04040A',
@@ -1579,8 +1646,10 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
           });
         }
 
-        // Pitch the camera to reveal the 3D skyline
-        if (map.getPitch() < 40) {
+        // Pitch the camera to reveal the 3D skyline — but only when zoomed in
+        // enough for terrain to read; at globe scale a pitched camera just
+        // sinks the globe toward the bottom of the viewport
+        if (map.getZoom() >= 9 && map.getPitch() < 40) {
           map.easeTo({ pitch: 50, duration: 1200 });
         }
 
@@ -1591,7 +1660,7 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         if (map.getLayer('osiris-terrain-hillshade')) map.removeLayer('osiris-terrain-hillshade');
         if (map.getSource('osiris-buildings')) map.removeSource('osiris-buildings');
         if (map.getSource('osiris-dem')) map.removeSource('osiris-dem');
-        map.easeTo({ pitch: projection === 'globe' ? 20 : 0, duration: 800 });
+        map.easeTo({ pitch: 0, duration: 800 });
       }
     } catch (e) {
       console.warn('[OSIRIS] 3D terrain toggle error:', e);
