@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { Layers, BarChart3, Newspaper, Search, X, Globe, MapPinned, Radar, Satellite, Moon, ExternalLink, AlertTriangle, Network, Eye } from 'lucide-react';
 import IntelFeed from '@/components/IntelFeed';
 import MarketsPanel from '@/components/MarketsPanel';
@@ -92,23 +93,23 @@ export default function Dashboard() {
   const [showSplash, setShowSplash] = useState(true);
   const [activeCamera, setActiveCamera] = useState<any>(null);
   const [spaceWeather, setSpaceWeather] = useState<any>(null);
-  const [showLayers, setShowLayers] = useState(true);
-  const [showMarkets, setShowMarkets] = useState(false);
-  const [showAlerts, setShowAlerts] = useState(false);
-  const [showOracle, setShowOracle] = useState(false);
+  const [showLayers, setShowLayers] = useLocalStorage('osiris-showLayers', true);
+  const [showMarkets, setShowMarkets] = useLocalStorage('osiris-showMarkets', false);
+  const [showAlerts, setShowAlerts] = useLocalStorage('osiris-showAlerts', false);
+  const [showOracle, setShowOracle] = useLocalStorage('osiris-showOracle', false);
   const [, setShowScmPanel] = useState(true);
-  const [showIntel, setShowIntel] = useState(false);
-  const [showEntityGraph, setShowEntityGraph] = useState(false);
-  const [showDesktopSearch, setShowDesktopSearch] = useState(false);
+  const [showIntel, setShowIntel] = useLocalStorage('osiris-showIntel', false);
+  const [showEntityGraph, setShowEntityGraph] = useLocalStorage('osiris-showEntityGraph', false);
+  const [showDesktopSearch, setShowDesktopSearch] = useLocalStorage('osiris-showDesktopSearch', false);
   const [, setIsFullscreen] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<'layers'|'markets'|'intel'|'search'|'recon'|'oracle'|null>(null);
-  const [mapProjection, setMapProjection] = useState<'globe'|'mercator'>('globe');
-  const [mapStyle, setMapStyle] = useState<'dark'|'satellite'>('dark');
+  const [mapProjection, setMapProjection] = useLocalStorage<'globe'|'mercator'>('osiris-mapProjection', 'globe');
+  const [mapStyle, setMapStyle] = useLocalStorage<'dark'|'satellite'>('osiris-mapStyle', 'dark');
   const [sweepData, setSweepData] = useState<any>(null);
   const [scanTargets, setScanTargets] = useState<any[]>([]);
   const [entityGraphTarget, setEntityGraphTarget] = useState<{ type: string; id: string; label?: string; properties?: Record<string, any> } | null>(null);
   const [demoMode] = useState(false);
-  const [osirisTheme, setOsirisTheme] = useState<'core'|'ghost'>('ghost');
+  const [osirisTheme, setOsirisTheme] = useLocalStorage<'core'|'ghost'>('osiris-theme', 'ghost');
 
   useEffect(() => {
     document.body.className = osirisTheme === 'core' ? '' : `theme-${osirisTheme}`;
@@ -120,7 +121,7 @@ export default function Dashboard() {
   const lastGeocodedPos = useRef<{ lat: number; lng: number } | null>(null);
 
   // ── DEFAULT: Most layers OFF — fast initial load ──
-  const [activeLayers, setActiveLayers] = useState({
+  const [activeLayers, setActiveLayers] = useLocalStorage('osiris-activeLayers', {
     flights: false,
     private: false,
     jets: false,
@@ -151,6 +152,7 @@ export default function Dashboard() {
     sdk_naval: true,
     terrain_3d: false,
     malware: false,
+    sdk_ransomware: false,
   });
   const [liveFeedUrl, setLiveFeedUrl] = useState<string | null>(null);
   const [liveFeedName, setLiveFeedName] = useState('');
@@ -444,6 +446,12 @@ export default function Dashboard() {
       layerFetchedRef.current.add('malware');
     }
 
+    // Ransomware Feed (ransomware.live)
+    if (activeLayers.sdk_ransomware && !layerFetchedRef.current.has('sdk_ransomware')) {
+      fetchEndpoint('/api/ransomware', d => ({ ransomware_threats: d.threats }));
+      layerFetchedRef.current.add('sdk_ransomware');
+    }
+
 
   }, [activeLayers]);
 
@@ -651,21 +659,16 @@ export default function Dashboard() {
               />
             </div>
 
-            {/* ── CASSANDRA title — letter-by-letter stagger ── */}
-            <div className="flex items-center gap-[2px] mb-3 z-[2]">
-              {'CASSANDRA'.split('').map((letter, i) => (
-                <motion.span
-                  key={i}
-                  initial={{ opacity: 0, y: 20, filter: 'blur(8px)' }}
-                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                  transition={{ delay: 0.5 + i * 0.08, duration: 0.5, ease: 'easeOut' }}
-                  className="text-4xl md:text-5xl font-bold tracking-[0.5em] font-mono"
-                  style={{ color: 'var(--text-heading)', textShadow: '0 0 30px rgba(217,119,87,0.2)' }}
-                >
-                  {letter}
-                </motion.span>
-              ))}
-            </div>
+            {/* ── CASSANDRA wordmark ── */}
+            <motion.div
+              initial={{ opacity: 0, y: 20, filter: 'blur(8px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              transition={{ delay: 0.5, duration: 0.6, ease: 'easeOut' }}
+              className="mb-3 z-[2]"
+              style={{ filter: 'drop-shadow(0 0 30px rgba(217,119,87,0.2))' }}
+            >
+              <img src="/brand/wordmark-light.png" alt="Cassandra" className="h-12 md:h-16 w-auto" />
+            </motion.div>
 
             {/* ── Subtitle — typewriter reveal ── */}
             <div className="overflow-hidden mb-8 z-[2]">
@@ -676,7 +679,7 @@ export default function Dashboard() {
                 className="overflow-hidden whitespace-nowrap"
               >
                 <p className="text-[10px] md:text-[11px] font-mono tracking-[0.5em] text-[var(--gold-primary)]" style={{ opacity: 0.8 }}>
-                  GLOBAL INTELLIGENCE PLATFORM
+                  GLOBAL INTEL
                 </p>
               </motion.div>
             </div>
@@ -820,9 +823,9 @@ export default function Dashboard() {
             alt="Cassandra"
             className="h-8 md:h-10 w-auto shrink-0 drop-shadow-[0_0_8px_rgba(217,119,87,0.35)]"
           />
-          <div className="flex flex-col items-start gap-1">
+          <div className="flex items-end gap-2">
             <img src="/brand/wordmark-light.png" alt="Cassandra" className="h-5 md:h-6 w-auto" />
-            <span className="text-[8px] md:text-[9px] font-mono tracking-[0.2em] opacity-70 uppercase text-[var(--text-muted)]">GLOBAL INTELLIGENCE COMMAND</span>
+            <span className="text-[8px] md:text-[9px] font-mono tracking-[0.2em] opacity-70 uppercase text-[var(--text-muted)] pb-[1px]">GLOBAL INTEL</span>
           </div>
         </div>
         <div className="flex items-center gap-3 mt-1.5 pl-[44px] min-w-0 pr-4">
