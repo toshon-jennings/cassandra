@@ -16,7 +16,9 @@
  */
 
 const express = require('express');
+const helmet = require('helmet');
 const app = express();
+app.use(helmet());
 const PORT = process.env.INTEL_PORT || 4000;
 
 // ════════════════════════════════════════════════════
