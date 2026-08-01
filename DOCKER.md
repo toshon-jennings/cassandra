@@ -14,8 +14,8 @@ app, and configuring the optional API keys.
 ## 1. Docker Compose (recommended)
 
 ```bash
-git clone https://github.com/toshon-jennings/osiris.git
-cd osiris
+git clone https://github.com/toshon-jennings/cassandra.git
+cd cassandra
 
 # optional: configure keys / scanner backend
 cp .env.example .env         # then edit .env

@@ -133,8 +133,8 @@ Cassandra is a production-grade OSINT platform that provides situational awarene
 ## Quick Start
 
 ```bash
-git clone https://github.com/toshon-jennings/osiris.git
-cd osiris
+git clone https://github.com/toshon-jennings/cassandra.git
+cd cassandra
 npm install
 npm run dev
 ```
@@ -144,8 +144,8 @@ Open [http://localhost:3000](http://localhost:3000)
 ### Docker / Self-Hosting
 
 ```bash
-git clone https://github.com/toshon-jennings/osiris.git
-cd osiris
+git clone https://github.com/toshon-jennings/cassandra.git
+cd cassandra
 cp .env.example .env      # optional — configure keys / port
 docker compose up -d
 ```
