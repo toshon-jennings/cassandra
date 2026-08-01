@@ -9,6 +9,9 @@
  *    snapshotLoop  → poll live feeds, write to the event log, dedup.
  *                    Newly-inserted rows are what's "new" → they drive alerts.
  *    briefingLoop  → once a day, compile + deliver a markdown briefing.
+ *    worldLoop     → keep the agent-facing world snapshot warm, so
+ *                    /api/agent/view serves a cache instead of fanning out
+ *                    across every feed on each request.
  *
  *  The event-ingest + dedup path is fully working (news is the worked
  *  example). Alert-rule matching is wired; richer rules + the briefing
@@ -17,6 +20,7 @@
  */
 
 import { getDb, runMigrations, parseJson } from './db';
+import { refreshWorldCache } from './world-state';
 
 /** Normalize a timestamp to ISO, or null if unparseable (→ falls back to now()). */
 function safeIso(v: string | Date | undefined): string | null {
@@ -26,6 +30,7 @@ function safeIso(v: string | Date | undefined): string | null {
 }
 
 const SNAPSHOT_INTERVAL_MS = 5 * 60_000;   // poll feeds every 5 min
+const WORLD_INTERVAL_MS = 5 * 60_000;      // keep the agent world snapshot warm
 const CLOCK_INTERVAL_MS = 60_000;          // check the briefing clock every minute
 const INTERNAL_BASE = process.env.OSIRIS_INTERNAL_URL || 'http://localhost:3000';
 const BRIEFING_HOUR = Number(process.env.OSIRIS_BRIEFING_HOUR ?? 7); // local-time hour, 0–23
@@ -60,8 +65,22 @@ export async function startScheduler(): Promise<void> {
     fn().catch((e) => err(`${name} failed:`, e));
 
   tick('snapshot', snapshotLoop); // run once on boot
+  tick('world', worldLoop);       // warm the agent cache before the first request
   setInterval(() => tick('snapshot', snapshotLoop), SNAPSHOT_INTERVAL_MS);
+  setInterval(() => tick('world', worldLoop), WORLD_INTERVAL_MS);
   setInterval(() => tick('briefing', briefingLoop), CLOCK_INTERVAL_MS);
+}
+
+/**
+ * Keep the agent-facing world snapshot warm so /api/agent/view answers from
+ * cache. Reaches the app over INTERNAL_BASE, so OSIRIS_INTERNAL_URL must point
+ * at the port this app actually listens on (3000 in the container, 4000 under
+ * `npm run dev`). If it can't, nothing breaks — the cache just stays cold and
+ * routes fall back to building on demand.
+ */
+async function worldLoop(): Promise<void> {
+  const world = await refreshWorldCache(INTERNAL_BASE);
+  log(`world cache warmed — ${world.events.length} events`);
 }
 
 /* ── starter watchlist seed ─────────────────────────────────── */

@@ -100,7 +100,28 @@ const HOT_WORDS: Record<string, number> = {
   drought: 0.7,
 };
 
-export async function buildAgentSnapshot(origin: string, limit = 260): Promise<AgentSnapshot> {
+/** Ceiling on the cached event list — matches the largest `limit` any route accepts. */
+const MAX_CACHED_EVENTS = 500;
+
+/** How long a cached world read stays servable before a refresh is triggered. */
+const WORLD_TTL_MS = Number(process.env.CASSANDRA_WORLD_TTL_SEC || 300) * 1000;
+
+type FetchedWorld = {
+  events: WorldEvent[];
+  sourceErrors: Record<string, string>;
+  fetched_at: number;
+};
+
+const globalForWorld = globalThis as unknown as {
+  cassandraWorld?: FetchedWorld;
+  cassandraWorldInFlight?: Promise<FetchedWorld>;
+};
+
+/**
+ * The expensive half — fan out across every feed. One call here is ~27
+ * outbound requests, which is why callers should prefer getCachedSnapshot.
+ */
+async function fetchWorld(origin: string): Promise<FetchedWorld> {
   const results = await Promise.allSettled(FEEDS.map((feed) => fetchFeed(origin, feed)));
   const events: WorldEvent[] = [];
   const sourceErrors: Record<string, string> = {};
@@ -116,11 +137,24 @@ export async function buildAgentSnapshot(origin: string, limit = 260): Promise<A
     }
   }
 
-  const sorted = events
-    .filter((event) => event.title)
-    .sort((a, b) => b.salience - a.salience || b.ts - a.ts)
-    .slice(0, limit);
-  const world = buildBrief(sorted, sourceErrors);
+  return {
+    events: events
+      .filter((event) => event.title)
+      .sort((a, b) => b.salience - a.salience || b.ts - a.ts)
+      .slice(0, MAX_CACHED_EVENTS),
+    sourceErrors,
+    fetched_at: Date.now(),
+  };
+}
+
+/**
+ * The cheap half — shape an already-fetched world at the requested limit.
+ * Timestamps report when the data was *fetched*, not when it was shaped, so
+ * a caller can always tell how stale a cached read is.
+ */
+function shapeSnapshot(fetched: FetchedWorld, limit: number): AgentSnapshot {
+  const sorted = fetched.events.slice(0, limit);
+  const world = buildBrief(sorted, fetched.sourceErrors, fetched.fetched_at);
   const eventsByDomain: Record<string, WorldEvent[]> = {};
   for (const event of sorted) {
     if (!eventsByDomain[event.category]) eventsByDomain[event.category] = [];
@@ -128,14 +162,54 @@ export async function buildAgentSnapshot(origin: string, limit = 260): Promise<A
   }
 
   return {
-    generated_at: Date.now(),
+    generated_at: fetched.fetched_at,
     summary: world.text,
     domains: world.domains,
     events_by_domain: eventsByDomain,
     event_count: sorted.length,
     world,
-    source_errors: sourceErrors,
+    source_errors: fetched.sourceErrors,
   };
+}
+
+/** Always-live read. Used where freshness must not be traded away (oracle runs). */
+export async function buildAgentSnapshot(origin: string, limit = 260): Promise<AgentSnapshot> {
+  return shapeSnapshot(await fetchWorld(origin), limit);
+}
+
+/**
+ * Single-flight refresh: concurrent callers share one fan-out rather than each
+ * firing its own 27 requests. An agent polling the API can't stampede the feeds.
+ */
+export function refreshWorldCache(origin: string): Promise<FetchedWorld> {
+  if (globalForWorld.cassandraWorldInFlight) return globalForWorld.cassandraWorldInFlight;
+  const inFlight = fetchWorld(origin)
+    .then((world) => {
+      globalForWorld.cassandraWorld = world;
+      return world;
+    })
+    .finally(() => {
+      globalForWorld.cassandraWorldInFlight = undefined;
+    });
+  globalForWorld.cassandraWorldInFlight = inFlight;
+  return inFlight;
+}
+
+/**
+ * Cached read — the default for every agent-facing route.
+ *
+ * Cold cache blocks on a live build; a stale cache is served immediately while
+ * a refresh runs behind it. The scheduler keeps this warm when OSIRIS_WORKER=1,
+ * but build-on-miss means it works identically without a worker (plain
+ * `npm run dev`), just paying the fan-out on the first request.
+ */
+export async function getCachedSnapshot(origin: string, limit = 260): Promise<AgentSnapshot> {
+  const cached = globalForWorld.cassandraWorld;
+  if (!cached) return shapeSnapshot(await refreshWorldCache(origin), limit);
+  if (Date.now() - cached.fetched_at > WORLD_TTL_MS) {
+    refreshWorldCache(origin).catch(() => {});
+  }
+  return shapeSnapshot(cached, limit);
 }
 
 async function fetchFeed(origin: string, feed: Feed): Promise<{ events: WorldEvent[]; error?: string }> {
@@ -300,7 +374,7 @@ function summaryEvent(summary: string, source: string, category: string): WorldE
   };
 }
 
-function buildBrief(events: WorldEvent[], sourceErrors: Record<string, string>): WorldBrief {
+function buildBrief(events: WorldEvent[], sourceErrors: Record<string, string>, ts = Date.now()): WorldBrief {
   const byCategory = new Map<string, WorldEvent[]>();
   for (const event of events) {
     const list = byCategory.get(event.category) || [];
@@ -320,8 +394,8 @@ function buildBrief(events: WorldEvent[], sourceErrors: Record<string, string>):
     }
   }
   return {
-    id: `brief-${Date.now()}`,
-    ts: Date.now(),
+    id: `brief-${ts}`,
+    ts,
     event_count: events.length,
     domains,
     text: lines.join('\n').trim().slice(0, 8500),

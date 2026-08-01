@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { buildAgentSnapshot, type WorldBrief } from '@/lib/world-state';
+import { buildAgentSnapshot, getCachedSnapshot, type WorldBrief } from '@/lib/world-state';
 import {
   getOracleState,
   setOracleGenerating,
@@ -165,7 +165,7 @@ function predictions(request: NextRequest) {
 }
 
 async function world(request: NextRequest) {
-  const snapshot = await buildAgentSnapshot(request.nextUrl.origin);
+  const snapshot = await getCachedSnapshot(request.nextUrl.origin);
   return NextResponse.json(snapshot.world);
 }
 
@@ -257,7 +257,7 @@ async function chat(request: NextRequest) {
   const state = getOracleState();
   let world = state.lastRun?.world as WorldBrief | undefined;
   if (!world) {
-    const snapshot = await buildAgentSnapshot(request.nextUrl.origin);
+    const snapshot = await getCachedSnapshot(request.nextUrl.origin);
     world = snapshot.world;
   }
   const predictionsText = (state.lastRun?.predictions || [])
