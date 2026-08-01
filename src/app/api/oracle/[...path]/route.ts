@@ -52,6 +52,12 @@ function config() {
     llm_api_key: process.env.OSIRIS_ORACLE_API_KEY || process.env.LLM_API_KEY || 'ollama',
     request_timeout: Number(process.env.OSIRIS_ORACLE_TIMEOUT_SEC || process.env.ORACLE_TIMEOUT_SEC || 300),
     predictions_per_horizon: Number(process.env.OSIRIS_ORACLE_PREDICTIONS_PER_HORIZON || process.env.PREDICTIONS_PER_HORIZON || 3),
+    // A persona judges every prediction in one call, so this budget has to cover
+    // a note per prediction *plus* whatever a reasoning model spends thinking —
+    // that hidden spend lands in the same completion budget but never reaches
+    // message.content. Too low and the persona returns nothing and its vote is
+    // silently dropped.
+    swarm_max_tokens: Number(process.env.OSIRIS_ORACLE_SWARM_MAX_TOKENS || 3000),
   };
 }
 
@@ -346,7 +352,7 @@ async function runSwarmDeliberation(predictions: OraclePrediction[], world: Worl
           { role: 'system', content: `You are one voice in CASSANDRA Oracle's council of specialist forecasters. Stay strictly within your assigned lens. Output strictly JSON.` },
           { role: 'user', content: swarmPersonaPrompt(persona, predictions, world) },
         ],
-        800,
+        config().swarm_max_tokens,
         swarmModelFor(persona.name) || undefined,
       );
       const votes = new Map<string, { probability: number; note: string }>();
