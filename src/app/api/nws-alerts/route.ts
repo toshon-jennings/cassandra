@@ -15,7 +15,7 @@ export async function GET() {
   try {
     const res = await fetch('https://api.weather.gov/alerts/active?status=actual&message_type=alert', {
       signal: AbortSignal.timeout(12000),
-      headers: { 'User-Agent': 'PYTHIA-Oracle (https://localhost)', Accept: 'application/geo+json' },
+      headers: { 'User-Agent': 'CASSANDRA-Oracle (https://localhost)', Accept: 'application/geo+json' },
       cache: 'no-store',
     });
     if (!res.ok) return NextResponse.json({ ...empty, error: `nws ${res.status}` });
