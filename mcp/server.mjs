@@ -59,7 +59,7 @@ function fail(text) {
   return { content: [{ type: 'text', text }], isError: true };
 }
 
-const server = new McpServer({ name: 'cassandra', version: '0.3.9' });
+const server = new McpServer({ name: 'cassandra', version: '0.4.0' });
 
 server.registerTool(
   'world_brief',
@@ -93,6 +93,33 @@ server.registerTool(
     if (min_probability != null) q.set('min_probability', String(min_probability));
     const qs = q.toString();
     return call(`/api/oracle/predictions${qs ? `?${qs}` : ''}`);
+  },
+);
+
+server.registerTool(
+  'get_events',
+  {
+    title: 'Get events',
+    description:
+      'Query live world events with filters, instead of pulling the whole world via world_brief and filtering yourself. Returns events most-salient first, each with coordinates and a timestamp. The reply also carries domains_available and sources_available — call it with no arguments first to discover what you can filter on.',
+    inputSchema: {
+      domain: z.string().optional().describe('Only this domain/category, e.g. "conflict", "seismic", "markets".'),
+      source: z.string().optional().describe('Only this feed source, e.g. "usgs", "gdelt", "polymarket".'),
+      min_salience: z.number().min(0).max(1).optional().describe('Drop events below this salience (0–1). ~0.7 is "notable".'),
+      since: z.number().int().optional().describe('Only events at or after this epoch-milliseconds timestamp.'),
+      limit: z.number().int().min(1).max(500).optional().describe('Max events to return (default 100).'),
+    },
+    annotations: { readOnlyHint: true },
+  },
+  async ({ domain, source, min_salience, since, limit }) => {
+    const q = new URLSearchParams();
+    if (domain) q.set('domain', domain);
+    if (source) q.set('source', source);
+    if (min_salience != null) q.set('min_salience', String(min_salience));
+    if (since != null) q.set('since', String(since));
+    if (limit != null) q.set('limit', String(limit));
+    const qs = q.toString();
+    return call(`/api/agent/events${qs ? `?${qs}` : ''}`);
   },
 );
 

@@ -101,7 +101,7 @@ const HOT_WORDS: Record<string, number> = {
 };
 
 /** Ceiling on the cached event list — matches the largest `limit` any route accepts. */
-const MAX_CACHED_EVENTS = 500;
+export const MAX_CACHED_EVENTS = 500;
 
 /** How long a cached world read stays servable before a refresh is triggered. */
 const WORLD_TTL_MS = Number(process.env.CASSANDRA_WORLD_TTL_SEC || 300) * 1000;
