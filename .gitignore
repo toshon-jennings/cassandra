@@ -45,8 +45,6 @@ threatfox.json
 scripts/
 
 # AI agent config files
-CLAUDE.md
-AGENTS.md
 
 # Internal dev notes
 DO_NOT_PUSH.md
