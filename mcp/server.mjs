@@ -12,7 +12,7 @@
  *  CASSANDRA_URL (default http://localhost:4000, the port pinned in
  *  package.json; in Docker the published port is OSIRIS_PORT).
  *
- *    claude mcp add cassandra -- node /path/to/osiris/mcp/server.mjs
+ *    claude mcp add --scope user cassandra -- node /path/to/cassandra/mcp/server.mjs
  *
  *  Plain .mjs rather than .ts on purpose: this runs as its own process
  *  outside the Next build, and `node` alone can start it — a TS entry
