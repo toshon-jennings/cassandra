@@ -151,12 +151,31 @@ Set `OSIRIS_WORKER=1` on exactly one instance to enable persistent loops the ser
 - **Viewport-aware** — only loads relevant data for the visible region
 
 ### RECON Toolkit
-- **Port Scanner** — TCP connect scan with service fingerprinting
-- **DNS Lookup** — Full record resolution (A, AAAA, MX, NS, TXT, CNAME)
-- **WHOIS** — Domain/IP registration data (auto-cross-checked against OFAC SDN)
-- **SSL/TLS Inspector** — Certificate chain analysis
-- **IP Intelligence** — Geolocation, ASN, threat reputation (auto-cross-checked against OFAC SDN)
-- **Vulnerability Scanner** — CVE lookup against NVD database
+Seventeen tools in one panel. Everything below is **keyless** unless noted.
+
+**Infrastructure**
+- **Port Scanner** — TCP connect scan with service fingerprinting *(needs the scanner backend)*
+- **IP Sweep** — range sweep for live hosts *(needs the scanner backend)*
+- **DNS Lookup** — full record resolution (A, AAAA, MX, NS, TXT, CNAME)
+- **Subdomains** — subdomain enumeration
+- **WHOIS** — domain/IP registration data (auto-cross-checked against OFAC SDN)
+- **BGP / ASN Route** — prefix, ASN and upstream lookup via [bgpview.io](https://bgpview.io)
+- **SSL/TLS Inspector** — certificate chain analysis
+- **Certificate Transparency** — every issued cert for a domain via [crt.sh](https://crt.sh), a fast way to surface forgotten subdomains
+- **HTTP Headers** — security-header inspection
+- **Tech Detect** — stack fingerprinting
+
+**Threat & exposure**
+- **IP Intelligence** — geolocation, ASN, threat reputation (auto-cross-checked against OFAC SDN)
+- **Shodan InternetDB** — open ports, CVEs and tags for an IP via Shodan's free [InternetDB](https://internetdb.shodan.io) (no Shodan key required)
+- **Vulnerability Scanner** — CVE lookup against the NVD database
+- **Threat Feeds** — reputation and IOC matching
+- **Data Leaks** — breach exposure for an email via [XposedOrNot](https://xposedornot.com)
+
+**Identity & attribution**
+- **GitHub Recon** — account profile, recent repositories and activity
+- **Phone Intel** — number validation, carrier and region (libphonenumber + area-code geolocation)
+- **MAC Address** — OUI vendor lookup via [macvendors.co](https://macvendors.co)
 - **Crypto Wallet Trace** — BTC + ETH lookup (balance, tx history, OFAC SDN sanctions flag)
 - **OFAC Sanctions Search** — query persons, organizations, vessels and aircraft against the US OFAC SDN list
 
@@ -181,6 +200,20 @@ Set `OSIRIS_WORKER=1` on exactly one instance to enable persistent loops the ser
 - Standalone `SANCTIONS` tab in the RECON toolkit — full-text search across persons, organisations, vessels and aircraft
 - WHOIS and IP-intel routes auto-cross-check registrant / ASN-owner names against the SDN list and surface an inline alert
 - Data sourced from [OpenSanctions](https://www.opensanctions.org) (CC-BY 4.0) — keyless, ~7 MB cached in-memory for 24h
+
+### Region Dossier
+Right-click anywhere on the map to resolve that coordinate to a country and pull an instant dossier — name, capital, population, area and region via [RestCountries](https://restcountries.com), assembled alongside whatever live signals are currently active there.
+
+### Supply-Chain Risk Overlay
+Intersects live hazards — earthquakes, fires, conflict zones — against static Tier 1/2 supplier coordinates, surfacing which suppliers currently sit inside an active threat radius.
+
+### Polybolos SDK — push your own entities in
+External systems can merge their own tracks into the common operating picture rather than only consuming Cassandra's:
+
+- `POST /api/sdk/ingest` — push entities (`{ source, apiKey, entities[] }`, each with `id` and `position`)
+- `GET /api/sdk/stream` — Server-Sent Events stream of normalized entities
+
+Ingest is **fail-closed**: with `SDK_INGEST_KEY` unset the endpoint returns `503` and accepts nothing.
 
 ### Conflict Zone Monitoring
 - **13 active conflict/tension zones** with severity-coded warning markers
@@ -268,6 +301,9 @@ CASSANDRA_WORLD_TTL_SEC=300   # how long the cached world snapshot stays servabl
 # ── Background worker (set on exactly ONE instance) ──
 OSIRIS_WORKER=1
 ALERT_WEBHOOK_URL=            # where alerts + the daily briefing get POSTed (ntfy works)
+
+# ── Polybolos SDK ingest (fail-closed: unset = endpoint disabled, returns 503) ──
+SDK_INGEST_KEY=               # generate with: openssl rand -hex 32
 ```
 
 > Without `SCANNER_URL`/`SCANNER_KEY` the RECON toolkit returns `503`; every
@@ -307,10 +343,15 @@ ALERT_WEBHOOK_URL=            # where alerts + the daily briefing get POSTed (nt
 
 | Key | Action |
 |-----|--------|
-| `F` | Toggle flight layers |
-| `E` | Toggle earthquakes |
-| `S` | Toggle satellites |
-| `D` | Toggle day/night cycle |
+| `F` | Fullscreen |
+| `L` | Layers panel |
+| `M` | Markets panel |
+| `I` | Entity intel panel |
+| `C` | Supply-chain risk panel |
+| `S` | Search |
+| `R` | Reset view |
+| `G` | Toggle globe / flat projection |
+| `Ctrl`/`Cmd` + `F` | Find |
 | `Escape` | Close panels |
 
 ---
