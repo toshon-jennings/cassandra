@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo, Fragment } from 'react';
 import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
@@ -679,7 +679,7 @@ export default function Dashboard() {
                 className="overflow-hidden whitespace-nowrap"
               >
                 <p className="text-[10px] md:text-[11px] font-mono tracking-[0.5em] text-[var(--gold-primary)]" style={{ opacity: 0.8 }}>
-                  GLOBAL INTEL
+                  GLOBAL OSINT
                 </p>
               </motion.div>
             </div>
@@ -816,28 +816,35 @@ export default function Dashboard() {
       </motion.div>
 
       {/* ── HEADER ── */}
-      <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, delay: 2.5 }} className={`absolute top-4 z-[200] pointer-events-none flex flex-col`} style={{ left: isMobile ? '24px' : '64px', right: '24px' }}>
-        <div className="flex items-center gap-3 w-fit">
+      <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, delay: 2.5 }} className="map-hud-plate map-hud-plate--header absolute top-4 z-[200] pointer-events-none flex w-fit max-w-[calc(100vw-48px)] flex-col lg:max-w-[520px] 2xl:max-w-[760px]" style={{ left: isMobile ? '24px' : '64px' }}>
+        <div className="flex items-center gap-3">
           <img
             src="/brand/logomark-copper.png"
-            alt="Cassandra"
+            alt=""
             className="h-8 md:h-10 w-auto shrink-0 drop-shadow-[0_0_8px_rgba(217,119,87,0.35)]"
           />
-          <div className="flex items-end gap-2">
-            <img src="/brand/wordmark-light.png" alt="Cassandra" className="h-5 md:h-6 w-auto" />
-            <span className="text-[8px] md:text-[9px] font-mono tracking-[0.2em] opacity-70 uppercase text-[var(--text-muted)] pb-[1px]">GLOBAL INTEL</span>
+          <div className="flex items-center gap-2.5 md:gap-3">
+            <img src="/brand/wordmark-light.png" alt="Cassandra" className="brand-wordmark" />
+            <span aria-hidden className="h-4 w-px shrink-0 bg-[linear-gradient(180deg,transparent,var(--gold-primary),transparent)] opacity-70" />
+            <span className="font-mono text-xs font-semibold uppercase leading-none tracking-[0.18em] text-[var(--gold-primary)]">Global OSINT</span>
           </div>
         </div>
-        <div className="flex items-center gap-3 mt-1.5 pl-[44px] min-w-0 pr-4">
-          <span className="text-[5px] md:text-[6px] text-[var(--text-muted)] font-mono tracking-[0.2em] md:tracking-[0.3em] uppercase opacity-40 truncate">
-            POWERED BY CASSANDRA OPEN SOURCE INTELLIGENCE <span className="hidden md:inline">· C2 ENGINE: PHYSICAL COMMAND CORE · SENSORS: ORBITAL LATTICE · NET: LYCAN NETWORK</span>
-          </span>
+        <div className="map-hud-header-subtext mt-2.5 hidden border-t border-[rgba(var(--gold-rgb),0.22)] pt-2 font-mono uppercase lg:flex lg:items-center lg:gap-2">
+          {([['C2', 'Physical Command Core'], ['Sensors', 'Orbital Lattice'], ['Net', 'Lycan']] as const).map(([label, value], i) => (
+            <Fragment key={label}>
+              {i > 0 && <span className="text-[rgba(var(--gold-rgb),0.5)]">·</span>}
+              <span className="flex items-center gap-1.5">
+                <span className="text-[var(--text-muted)]">{label}</span>
+                <span className="text-[var(--text-secondary)]">{value}</span>
+              </span>
+            </Fragment>
+          ))}
         </div>
       </motion.div>
 
 
       {/* ── TOP-RIGHT STATUS (desktop) — C2 DISPLAY ── */}
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3 }} className="status-bar-desktop absolute top-4 right-6 z-[200] pointer-events-none flex items-center gap-4 text-[9px] font-mono tracking-widest text-[var(--text-muted)]">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3 }} className="map-hud-plate map-hud-plate--compact status-bar-desktop absolute top-4 right-6 z-[200] pointer-events-none flex items-center gap-4 font-mono text-xs font-medium tracking-wider text-[var(--text-primary)]">
 
         <span className="hidden lg:inline-flex items-center gap-1.5">
           <ZuluClock />
@@ -849,11 +856,11 @@ export default function Dashboard() {
 
         <span className="hidden lg:inline-flex items-center gap-1">
           <span className="text-[var(--cyan-primary)] font-bold">{Object.values(activeLayers).filter(Boolean).length}</span>
-          <span className="text-[var(--text-muted)]/60">FEEDS</span>
+          <span className="text-[var(--text-secondary)]">FEEDS</span>
         </span>
 
         <UptimeClock />
-        <span className="text-[10px] font-bold tracking-[0.2em] text-[var(--text-muted)] opacity-50 ml-2">V.4.1</span>
+        <span className="ml-2 font-bold tracking-[0.16em] text-[var(--text-secondary)]">V.4.1</span>
         
 
       </motion.div>
@@ -1142,8 +1149,8 @@ export default function Dashboard() {
 
       {/* ── BOTTOM RAW METRICS (desktop) ── */}
       {!isMobile && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3, duration: 0.8 }} className="desktop-only absolute bottom-8 z-[200] pointer-events-auto" style={{ left: '72px' }}>
-          <div className="flex items-center gap-6 text-[8px] font-mono tracking-widest text-[var(--text-muted)] opacity-60">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3, duration: 0.8 }} className="map-hud-plate map-hud-plate--compact desktop-only absolute bottom-8 z-[200] pointer-events-auto" style={{ left: '72px' }}>
+          <div className="flex items-center gap-6 font-mono text-[11px] font-medium tracking-wider text-[var(--text-primary)]">
             <div className="flex gap-2 items-center">
               <span>COORD</span>
               <span ref={coordsDisplayRef} className="text-[var(--gold-primary)] font-bold tabular-nums">—</span>
@@ -1161,7 +1168,7 @@ export default function Dashboard() {
       )}
 
       {/* ── Scale Bar (desktop) ── */}
-      <div className="desktop-only absolute bottom-[4.5rem] left-[12rem] z-[201] pointer-events-none">
+      <div className="desktop-only absolute bottom-[4.5rem] left-[15rem] z-[201] pointer-events-none">
         <ScaleBar zoom={mapView.zoom} latitude={mapView.latitude} />
       </div>
 
@@ -1237,7 +1244,7 @@ export default function Dashboard() {
       <GlobalStatusBar />
 
       {/* Shortcut hint */}
-      <div className="desktop-only absolute bottom-[26px] right-5 z-[200] pointer-events-none text-[6px] font-mono text-[var(--text-muted)]/40 tracking-widest">
+      <div className="map-hud-plate map-hud-plate--hint desktop-only absolute bottom-[32px] right-5 z-[200] pointer-events-none font-mono text-[10px] font-medium tracking-wider text-[var(--text-primary)]">
         [?] SHORTCUTS · [F] FULLSCREEN · [S] SHARE · [R] RESET VIEW
       </div>
 

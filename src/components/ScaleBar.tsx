@@ -35,9 +35,9 @@ export default function ScaleBar({ zoom, latitude }: ScaleBarProps) {
   }, [zoom, latitude]);
 
   return (
-    <div className="flex items-end gap-2 pointer-events-none">
+    <div className="map-hud-plate map-hud-plate--hint flex items-end gap-2 pointer-events-none">
       <div className="flex flex-col items-start">
-        <span className="text-[7px] font-mono text-[var(--text-muted)] tracking-wider mb-0.5">
+        <span className="mb-1 font-mono text-[11px] font-medium tracking-wider text-[var(--text-primary)]">
           {scaleInfo.label}
         </span>
         <div

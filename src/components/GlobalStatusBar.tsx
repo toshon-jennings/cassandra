@@ -55,7 +55,7 @@ export default function GlobalStatusBar() {
         >
           <span className="text-[#FF9500] text-[10px]">🌋</span>
           <span className="text-[#FF9500] font-bold tracking-wider">M{quake.magnitude.toFixed(1)}</span>
-          <span className="text-[var(--text-muted)] truncate max-w-[150px]">{quake.place}</span>
+          <span className="max-w-[150px] truncate text-[var(--text-secondary)]">{quake.place}</span>
         </span>
       ))}
     </>
@@ -68,7 +68,7 @@ export default function GlobalStatusBar() {
       transition={{ delay: 4, duration: 0.8 }}
       className="hidden md:block absolute bottom-0 left-0 right-0 z-[198] pointer-events-none"
     >
-      <div className="h-[22px] overflow-hidden bg-black/90 border-t border-[var(--cyan-primary)]/40 flex items-center text-[8px] font-mono tracking-wider backdrop-blur-md relative" style={{ boxShadow: '0 -4px 20px rgba(0, 229, 255, 0.1)' }}>
+      <div className="relative flex h-7 items-center overflow-hidden border-t border-[var(--cyan-primary)]/60 bg-black/95 font-mono text-[11px] font-medium tracking-wide backdrop-blur-md" style={{ boxShadow: '0 -4px 20px rgba(0, 229, 255, 0.1)' }}>
         {/* Animated glitch line overlay */}
         <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-[var(--cyan-primary)] to-transparent opacity-50" style={{ animation: 'hud-scanline 3s linear infinite' }} />
         

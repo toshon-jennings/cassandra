@@ -52,7 +52,8 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
   const mapRef = useRef<maplibregl.Map | null>(null);
   const popupRef = useRef<maplibregl.Popup | null>(null);
   const [mapReady, setMapReady] = useState(false);
-  const prevStyleRef = useRef(mapStyle);
+  const prevStyleRef = useRef<typeof mapStyle | null>(null);
+  const basemapLabelPaintRef = useRef(new Map<string, Record<string, unknown>>());
 
   // Create aircraft icon on canvas (for WebGL symbol layer)
   const createIcon = useCallback((map: maplibregl.Map, id: string, color: string, size: number) => {
@@ -1674,6 +1675,27 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     prevStyleRef.current = mapStyle;
     const map = mapRef.current;
 
+    const setSatelliteLabelContrast = (enabled: boolean) => {
+      for (const layer of map.getStyle().layers || []) {
+        if (layer.type !== 'symbol' || layer.source !== 'carto' || !layer.layout?.['text-field']) continue;
+        if (!basemapLabelPaintRef.current.has(layer.id)) {
+          basemapLabelPaintRef.current.set(layer.id, {
+            color: map.getPaintProperty(layer.id, 'text-color'),
+            haloColor: map.getPaintProperty(layer.id, 'text-halo-color'),
+            haloWidth: map.getPaintProperty(layer.id, 'text-halo-width'),
+            opacity: map.getPaintProperty(layer.id, 'text-opacity'),
+            size: map.getLayoutProperty(layer.id, 'text-size'),
+          });
+        }
+        const original = basemapLabelPaintRef.current.get(layer.id)!;
+        map.setPaintProperty(layer.id, 'text-color', enabled ? '#F5F2EA' : original.color);
+        map.setPaintProperty(layer.id, 'text-halo-color', enabled ? 'rgba(8, 8, 12, 0.96)' : original.haloColor);
+        map.setPaintProperty(layer.id, 'text-halo-width', enabled ? 2 : original.haloWidth);
+        map.setPaintProperty(layer.id, 'text-opacity', enabled ? 1 : original.opacity);
+        map.setLayoutProperty(layer.id, 'text-size', enabled ? 14 : original.size);
+      }
+    };
+
     try {
       if (mapStyle !== 'dark') {
         // Add satellite raster tiles
@@ -1684,14 +1706,22 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
             tileSize: 256,
             maxzoom: 18,
           });
-          map.addLayer({ id: 'satellite-layer', type: 'raster', source: 'satellite-tiles', paint: { 'raster-opacity': 0.85 } }, 'day-night-fill');
+          const firstBasemapLabel = map.getStyle().layers?.find(
+            layer => layer.type === 'symbol' && layer.source === 'carto' && layer.layout?.['text-field'],
+          );
+          map.addLayer(
+            { id: 'satellite-layer', type: 'raster', source: 'satellite-tiles', paint: { 'raster-opacity': 0.85 } },
+            firstBasemapLabel?.id,
+          );
         } else {
           map.setLayoutProperty('satellite-layer', 'visibility', 'visible');
         }
+        setSatelliteLabelContrast(true);
       } else {
         if (map.getLayer('satellite-layer')) {
           map.setLayoutProperty('satellite-layer', 'visibility', 'none');
         }
+        setSatelliteLabelContrast(false);
       }
     } catch (e) {
       console.warn('Style switch failed:', e);

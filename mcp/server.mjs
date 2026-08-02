@@ -59,7 +59,7 @@ function fail(text) {
   return { content: [{ type: 'text', text }], isError: true };
 }
 
-const server = new McpServer({ name: 'cassandra', version: '0.3.8' });
+const server = new McpServer({ name: 'cassandra', version: '0.3.9' });
 
 server.registerTool(
   'world_brief',

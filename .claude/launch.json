@@ -6,6 +6,13 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 4000
+    },
+    {
+      "comment": "Side-by-side dev server for when the production standalone build is already holding 4000.",
+      "name": "cassandra-dev-4010",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["next", "dev", "-p", "4010"],
+      "port": 4010
     }
   ]
 }

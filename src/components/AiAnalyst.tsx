@@ -445,7 +445,7 @@ export default function AiAnalyst({ data }: AiAnalystProps) {
       whileHover={{ scale: 1.1 }}
       whileTap={{ scale: 0.95 }}
       onClick={() => setIsOpen(true)}
-      className="fixed bottom-[90px] right-5 md:bottom-8 md:right-8 z-[500] w-14 h-14 rounded-full flex items-center justify-center cursor-pointer border-0"
+      className="fixed bottom-[90px] right-5 md:bottom-20 md:right-8 z-[500] w-14 h-14 rounded-full flex items-center justify-center cursor-pointer border-0"
       style={{
         background: 'linear-gradient(135deg, rgba(212, 175, 55, 0.2) 0%, rgba(212, 175, 55, 0.08) 100%)',
         border: '1px solid rgba(212, 175, 55, 0.4)',
