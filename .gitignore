@@ -63,3 +63,9 @@ scanner_backend_backup.js
 
 # Graphify tool output (generated)
 graphify-out/
+
+
+# Personal agent working docs — local to the maintainer, not part of the package
+HANDOFF.md
+SUMMARY.md
+HITL.md
