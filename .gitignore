@@ -69,3 +69,6 @@ graphify-out/
 HANDOFF.md
 SUMMARY.md
 HITL.md
+
+# Personal agent working docs — local to the maintainer, not part of the package
+DECISIONS.md
