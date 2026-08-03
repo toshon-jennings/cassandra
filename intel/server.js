@@ -11,12 +11,18 @@
  *
  * Security:
  *   - Outbound requests only to allowlisted domains
- *   - SPARQL inputs sanitized against injection
+ *   - SPARQL literals escaped and identifiers context-validated
  *   - Rate-limited per client IP
  */
 
 const express = require('express');
 const helmet = require('helmet');
+const {
+  isIcaoAirlineDesignator,
+  readStringQueryParam,
+  sparqlStringLiteral,
+  wikidataEntityRef,
+} = module.require('./sparql-security');
 const app = express();
 app.use(helmet());
 const PORT = process.env.INTEL_PORT || 4000;
@@ -170,10 +176,6 @@ function wdCacheSet(key, data) {
 // §4 — WIKIDATA SPARQL (safe)
 // ════════════════════════════════════════════════════
 
-function sanitizeId(id) {
-  return id.replace(/[^a-zA-Z0-9 \-._]/g, '').trim();
-}
-
 async function sparql(query) {
   const url = `${WIKIDATA_ENDPOINT}?query=${encodeURIComponent(query)}&format=json`;
   const parsed = new URL(url);
@@ -255,12 +257,12 @@ async function resolveAircraft(id, properties = {}) {
   const airlinePrefix = callsign.replace(/[0-9]+$/, '');
   let airlineName = null;
 
-  if (airlinePrefix && airlinePrefix.length >= 2) {
+  if (isIcaoAirlineDesignator(airlinePrefix)) {
     // Search Wikidata for the ICAO airline code
     try {
       const results = await sparql(`
         SELECT ?item ?itemLabel ?countryLabel ?ceoLabel ?parentLabel WHERE {
-          ?item wdt:P230 "${airlinePrefix}" .
+          ?item wdt:P230 ${sparqlStringLiteral(airlinePrefix)} .
           OPTIONAL { ?item wdt:P17 ?country . }
           OPTIONAL { ?item wdt:P169 ?ceo . }
           OPTIONAL { ?item wdt:P749 ?parent . }
@@ -347,8 +349,8 @@ async function resolveVessel(id) {
   try {
     const results = await sparql(`
       SELECT ?item ?itemLabel ?ownerLabel ?countryLabel ?operatorLabel ?flagLabel WHERE {
-        { ?item wdt:P458 "${id}" . }
-        UNION { ?item rdfs:label "${id}"@en . ?item wdt:P31/wdt:P279* wd:Q11446 . }
+        { ?item wdt:P458 ${sparqlStringLiteral(id)} . }
+        UNION { ?item rdfs:label ${sparqlStringLiteral(id)}@en . ?item wdt:P31/wdt:P279* wd:Q11446 . }
         OPTIONAL { ?item wdt:P127 ?owner . }
         OPTIONAL { ?item wdt:P17 ?country . }
         OPTIONAL { ?item wdt:P137 ?operator . }
@@ -391,8 +393,8 @@ async function resolveCompany(id) {
     // Use Wikidata search to find the QID first, then resolve by QID
     const qid = await wdSearch(id);
     const filter = qid
-      ? `VALUES ?item { wd:${qid} }`
-      : `?item rdfs:label "${id}"@en . { ?item wdt:P31/wdt:P279* wd:Q4830453 . } UNION { ?item wdt:P31/wdt:P279* wd:Q43229 . }`;
+      ? `VALUES ?item { ${wikidataEntityRef(qid)} }`
+      : `?item rdfs:label ${sparqlStringLiteral(id)}@en . { ?item wdt:P31/wdt:P279* wd:Q4830453 . } UNION { ?item wdt:P31/wdt:P279* wd:Q43229 . }`;
     const results = await sparql(`
       SELECT ?item ?itemLabel ?countryLabel ?parentLabel ?ceoLabel ?industryLabel WHERE {
         ${filter}
@@ -436,8 +438,8 @@ async function resolvePerson(id) {
   try {
     const qid = await wdSearch(id);
     const filter = qid
-      ? `VALUES ?item { wd:${qid} }`
-      : `?item rdfs:label "${id}"@en . ?item wdt:P31 wd:Q5 .`;
+      ? `VALUES ?item { ${wikidataEntityRef(qid)} }`
+      : `?item rdfs:label ${sparqlStringLiteral(id)}@en . ?item wdt:P31 wd:Q5 .`;
     const results = await sparql(`
       SELECT ?item ?itemLabel ?nationalityLabel ?employerLabel ?positionLabel WHERE {
         ${filter}
@@ -612,8 +614,8 @@ async function resolveCountry(id) {
   try {
     const qid = await wdSearch(id);
     const filter = qid
-      ? `VALUES ?item { wd:${qid} }`
-      : `?item rdfs:label "${id}"@en . ?item wdt:P31 wd:Q6256 .`;
+      ? `VALUES ?item { ${wikidataEntityRef(qid)} }`
+      : `?item rdfs:label ${sparqlStringLiteral(id)}@en . ?item wdt:P31 wd:Q6256 .`;
     const results = await sparql(`
       SELECT ?item ?itemLabel ?headLabel ?capitalLabel ?population ?gdp
              ?tld ?callingCode ?memberOfLabel ?neighborLabel WHERE {
@@ -721,26 +723,25 @@ app.get('/resolve', async (req, res) => {
   const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.ip || 'unknown';
   if (isRateLimited(ip)) return res.status(429).json({ error: 'Rate limit exceeded' });
 
-  const type = (req.query.type || '').toLowerCase().trim();
-  const rawId = (req.query.id || '').trim();
+  let type, id, props;
+  try {
+    type = readStringQueryParam(req.query.type, { name: 'type', minLength: 1, maxLength: 20 }).toLowerCase();
+    id = readStringQueryParam(req.query.id, { name: 'id', minLength: 2, maxLength: 200 });
+    props = {
+      registration: readStringQueryParam(req.query.registration, { name: 'registration', maxLength: 200, optional: true }),
+      model: readStringQueryParam(req.query.model, { name: 'model', maxLength: 200, optional: true }),
+      icao24: readStringQueryParam(req.query.icao24, { name: 'icao24', maxLength: 200, optional: true }),
+    };
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
 
   if (!type || !ALLOWED_TYPES.has(type)) {
     return res.status(400).json({ error: `Invalid type. Allowed: ${[...ALLOWED_TYPES].join(', ')}` });
   }
-  if (!rawId || rawId.length < 2 || rawId.length > 200) {
-    return res.status(400).json({ error: 'Invalid id (2-200 chars)' });
-  }
-
-  const id = sanitizeId(rawId);
-  if (id.length < 2) return res.status(400).json({ error: 'ID contains too many invalid characters' });
 
   try {
     const resolver = RESOLVERS[type];
-    // Pass extra properties for aircraft resolution (registration, model, etc.)
-    const props = {};
-    if (req.query.registration) props.registration = sanitizeId(req.query.registration);
-    if (req.query.model) props.model = sanitizeId(req.query.model);
-    if (req.query.icao24) props.icao24 = sanitizeId(req.query.icao24);
     const result = await resolver(id, props);
     res.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=7200');
     res.json({
